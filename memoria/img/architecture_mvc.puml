@@ -1,0 +1,47 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontSize 12
+skinparam componentStyle rectangle
+skinparam componentBorderColor #333333
+skinparam componentBackgroundColor #E8F4FD
+skinparam arrowColor #333333
+
+title Arquitectura MVC del Sistema de Diagnóstico Unificado
+
+package "Vista (PyQt6)" as view #E8F4FD {
+    component "SymptomsView" as sv
+    component "PdfView" as pv
+    component "WebSourcesView" as wv
+    component "HypothesisView" as hv
+    component "DiagnosisView" as dv
+    component "JustificationView" as jv
+}
+
+package "Controlador" as ctrl #FFF3CD {
+    component "UnifiedDiagnosisController" as uc
+}
+
+package "Modelo" as model #D4EDDA {
+    component "DiagnosisModel" as dm
+}
+
+package "Servicios" as services #F8D7DA {
+    component "CommonKADS\nRule Engine" as ck
+    component "Ollama\nLLM Service" as llm
+    component "PDF\nReader" as pdf
+}
+
+component "Usuario" as user #FFFFFF
+component "MainWindow\n(QStackedWidget)" as mw
+
+user --> mw
+mw --> view
+view --> uc : señales Qt
+uc --> dm : estado
+uc --> ck : evaluate() / diagnose()
+uc --> llm : evaluate_hypotheses() / diagnose()
+uc --> pdf : extract_text()
+ck --> dm : resultados
+llm --> dm : resultados
+
+@enduml

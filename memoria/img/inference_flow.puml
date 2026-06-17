@@ -1,0 +1,33 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontSize 12
+skinparam activityBackgroundColor #E8F4FD
+skinparam activityBorderColor #333333
+skinparam arrowColor #333333
+
+title Flujo de Inferencia CommonKADS
+
+start
+:Usuario selecciona sintomas;
+note right: Ej: "No enciende", "Sonido de pitido"
+
+:Filtrar reglas por modelo de conocimiento;
+note right: Hardware / Software / Redes / General
+
+:Evaluacion de reglas con emparejamiento flexible por substrings;
+note right: Rule.match_symptom() usa substrings para coincidencias parciales
+
+if (Reglas aplicables > 0?) then (Si)
+  :Aplicar reglas secuenciales por prioridad;
+  :Generar hipotesis inferidas;
+  :Calcular confianza con propagacion de niveles;
+  :Combinar con resultado LLM;
+  :Devolver diagnostico final;
+else (No)
+  :Sin hipotesis CommonKADS;
+  :Depender solo del LLM;
+endif
+
+stop
+
+@enduml

@@ -60,5 +60,8 @@ memoria/*.synctex.gz
 *.avi
 *.mov
 
+# Windows Zone.Identifier files
+*:Zone.Identifier
+
 # Old/unrelated projects
 proyecto-final/
