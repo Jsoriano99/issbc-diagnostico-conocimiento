@@ -1,0 +1,251 @@
+\section{Integración con LLM}\label{sec:integracion-llm}
+
+La integración con Modelos de Lenguaje de Gran Escala (LLM) constituye el segundo pilar del sistema de diagnóstico. A diferencia del motor CommonKADS, que opera con reglas de producción predefinidas, el LLM ofrece razonamiento flexible basado en lenguaje natural. Esta sección detalla la arquitectura del servicio, el mecanismo de \textit{fallback}, el diseño de \textit{prompts} con especialización por modelo de conocimiento, la integración de contexto documental (PDF y web), y el parsing robusto de respuestas.
+
+\subsection{Arquitectura del Servicio LLM}
+
+El módulo \texttt{llm\_service} sigue un patrón de estrategia con \textit{fallback} automático. La clase \texttt{OllamaService} es el servicio principal que se comunica con una instancia local de Ollama; si Ollama no está disponible, el sistema degrada automáticamente a \texttt{MockLLMService}:
+
+\begin{lstlisting}[caption={Patrón de fallback en el controlador}, label={lst:ollama-fallback-controller}]
+def _on_ollama_status_checked(self, status: dict):
+    if status.get("available", False):
+        model = status.get("default_model", DEFAULT_MODEL)
+        self._llm_service = OllamaService(model=model)
+        self.status_updated.emit(
+            f"Ollama conectado -- modelo: {model}")
+    else:
+        self._llm_service = MockLLMService()
+        self.status_updated.emit(
+            "Ollama no disponible -- usando Mock")
+\end{lstlisting}
+
+Este diseño garantiza que la aplicación nunca falle por la ausencia de Ollama.
+
+\subsection{Servicio Ollama Real}
+
+La clase \texttt{OllamaService} implementa la comunicación real con la API REST de Ollama (\texttt{http://localhost:11434/api/generate}). Sus características principales son:
+
+\begin{itemize}
+    \item \textbf{Modelo configurable:} Por defecto \texttt{gemma3}, con soporte para \texttt{deepseek-r1} y \texttt{cogito}. El modelo se puede cambiar en tiempo de ejecución mediante \texttt{set\_llm\_model()}.
+    \item \textbf{Streaming:} Las respuestas se reciben como JSON delimitado por líneas (\texttt{stream: true}), cada una con un campo \verb|"response"| que contiene un fragmento de texto. El servicio recolecta todos los fragmentos para construir la respuesta completa.
+    \item \textbf{Timeout:} 120 segundos para operaciones de generación (la inferencia LLM puede ser lenta).
+    \item \textbf{Verificación de disponibilidad:} Consulta \texttt{/api/tags} para comprobar que Ollama está activo y obtener los modelos disponibles.
+    \item \textbf{Resultado estructurado:} El método \texttt{diagnose()} retorna una 4-tupla \texttt{(diagnosis\_name, justification, recommendations, confidence)} donde la confianza se parsea de la respuesta del LLM, no está \textit{hardcodeada}.
+\end{itemize}
+
+\subsection{Ingeniería de Prompts con Especialización por Modelo de Conocimiento}
+
+El diseño de \textit{prompts} es determinante para la calidad del diagnóstico LLM. El sistema emplea \textit{prompts} estructurados con instrucciones explícitas de formato y, crucialmente, un mecanismo de \textbf{especialización por modelo de conocimiento} que ajusta el enfoque del LLM según el dominio seleccionado por el usuario:
+
+\begin{lstlisting}[caption={Mapeo de especialización por modelo de conocimiento}, label={lst:knowledge-model-focus}]
+KNOWLEDGE_MODEL_FOCUS = {
+    "General": "",
+    "Hardware": "Enfocate en problemas de hardware: "
+                "componentes fisicos, conexiones, "
+                "alimentacion electrica, memoria RAM, "
+                "discos, perifericos, ventilacion.",
+    "Software": "Enfocate en problemas de software: "
+                "sistema operativo, drivers, malware, "
+                "configuracion del sistema, "
+                "aplicaciones y errores de programa.",
+    "Redes": "Enfocate en problemas de redes: "
+             "conectividad, protocolos de red, "
+             "seguridad de red, firewall, DNS, "
+             "DHCP, routers y cables de red.",
+}
+\end{lstlisting}
+
+Cuando el usuario selecciona un modelo de conocimiento distinto de ``General'', el \textit{prompt} incluye una sección \texttt{ENFOQUE ESPECIALIZADO} que guía al LLM para focalizar su razonamiento en el área seleccionada.
+
+\subsubsection{Prompt de Evaluación de Hipótesis}
+
+El prompt de evaluación de hipótesis solicita al LLM un ranking ordenado de causas posibles, integrando contexto PDF y especialización:
+
+\begin{lstlisting}[caption={Estructura del prompt de evaluación de hipótesis}, label={lst:hypotheses-prompt}]
+prompt = f"""Eres un sistema experto en diagnostico de
+averias de PC y problemas de ciberseguridad.
+{focus_section}
+{context_section}
+SINTOMAS REPORTADOS:
+{symptoms_text}
+
+INSTRUCCIONES:
+{mode_instruction}
+
+Analiza los sintomas y genera un ranking de posibles
+causas (hipotesis). Responde EXCLUSIVAMENTE en el
+siguiente formato:
+
+HIPOTESIS: [nombre] | CONFIANZA: [0.0 a 1.0]
+
+Proporciona entre 3 y 5 hipotesis, ordenadas de mayor
+a menor confianza."""
+\end{lstlisting}
+
+\subsubsection{Prompt de Diagnóstico Completo}
+
+El prompt de diagnóstico solicita un resultado estructurado con diagnóstico, confianza, justificación y recomendaciones:
+
+\begin{lstlisting}[caption={Estructura del prompt de diagnóstico}, label={lst:diagnosis-prompt}]
+prompt = f"""Eres un sistema experto en diagnostico de
+averias de PC y problemas de ciberseguridad.
+{focus_section}
+{context_section}
+SINTOMAS REPORTADOS:
+{symptoms_text}
+
+INSTRUCCIONES:
+{mode_instruction}
+
+Realiza un diagnostico completo y responde
+EXCLUSIVAMENTE en el siguiente formato:
+
+DIAGNOSTICO: [nombre del diagnostico principal]
+CONFIANZA: [0.0 a 1.0]
+JUSTIFICACION: [explicacion tecnica detallada]
+RECOMENDACIONES:
+- [recomendacion 1]
+- [recomendacion 2]
+- [recomendacion 3]"""
+\end{lstlisting}
+
+Nótese que el formato ahora incluye explícitamente el campo \texttt{CONFIANZA}, la sección de enfoque especializado (\texttt{focus\_section}) y la sección de contexto (\texttt{context\_section}) que puede incluir tanto documentos PDF como fuentes web.
+
+\subsection{Integración de Contexto Documental}
+
+Un aspecto innovador del sistema es la capacidad de proporcionar contexto técnico adicional al LLM desde dos fuentes:
+
+\subsubsection{Contexto PDF}
+
+La clase \texttt{PDFReader} utiliza \texttt{PyPDF2} para extraer el texto completo de documentos PDF. El texto extraído se integra en los prompts del LLM con un límite de 4000 caracteres para evitar un consumo excesivo de tokens:
+
+\begin{lstlisting}[caption={Integración de contexto PDF en el prompt}, label={lst:pdf-context}]
+if pdf_context:
+    combined_pdf = "\n".join(pdf_context)
+    if len(combined_pdf) > 4000:
+        combined_pdf = combined_pdf[:4000] +
+                       "\n[...contenido truncado...]"
+    context_section += f"""
+CONTEXTO ADICIONAL (documentacion tecnica):
+{combined_pdf}
+"""
+\end{lstlisting}
+
+La extracción de texto se realiza en el controlador mediante \texttt{\_extract\_pdf\_context()}, que se invoca automáticamente al añadir PDFs y antes de cada evaluación/diagnóstico para asegurar que el contexto esté actualizado.
+
+\subsubsection{Contexto de Fuentes Web}
+
+El sistema permite al usuario añadir fuentes web con título, URL y resumen mediante un diálogo dedicado (\texttt{AddWebSourceDialog}). Estos resúmenes se integran como contexto adicional en el prompt de diagnóstico con un límite de 3000 caracteres:
+
+\begin{lstlisting}[caption={Integración de contexto web en el prompt}, label={lst:web-context}]
+if web_context:
+    combined_web = "\n".join(web_context)
+    if len(combined_web) > 3000:
+        combined_web = combined_web[:3000] +
+                       "\n[...contenido truncado...]"
+    context_section += f"""
+FUENTES WEB CONSULTADAS:
+{combined_web}
+"""
+\end{lstlisting}
+
+Los objetos \texttt{WebSource} almacenan título, URL y resumen, lo que permite a la vista de justificación referenciar las fuentes utilizadas.
+
+\subsection{Parsing Robusto de Respuestas}
+
+Dado que los LLM no siempre siguen el formato solicitado, el sistema implementa un parser robusto con mecanismos de \textit{fallback} multinivel:
+
+\subsubsection{Parsing de Hipótesis}
+
+\begin{enumerate}
+    \item \textbf{Parsing estricto:} Busca el patrón \texttt{HIPÓTESIS: [nombre] | CONFIANZA: [0.0--1.0]} mediante la expresión regular \verb|r"HIP[ÓO]TESIS:\s*(.+?)\s*\|\s*CONFIAN[ZA]+:\s*([0-9]*\.?[0-9]+)"|.
+    \item \textbf{Parsing heurístico:} Si el parsing estricto falla, busca patrones más flexibles como \texttt{nombre - valor} o \texttt{nombre: valor}, con normalización de porcentajes a escala 0--1.
+    \item \textbf{Fallback a Mock:} Si ambas estrategias de parsing fallan, se recurre al servicio Mock.
+\end{enumerate}
+
+\subsubsection{Parsing de Confianza}
+
+La confianza del diagnóstico se extrae de la respuesta del LLM, no está \textit{hardcodeada}. El método \texttt{\_parse\_confidence()} implementa una búsqueda progresiva:
+
+\begin{lstlisting}[caption={Parsing de confianza desde la respuesta LLM}, label={lst:confidence-parsing}]
+@staticmethod
+def _parse_confidence(raw_text: str) -> float:
+    # 1. Probar patron CONFIANZA: 0.85
+    conf_match = re.search(
+        r"CONFIAN[ZA]+:\s*([0-9]*\.?[0-9]+)\s*%?",
+        raw_text, re.IGNORECASE)
+    if conf_match:
+        value = float(conf_match.group(1))
+        if value > 1.0: value = value / 100.0
+        return max(0.0, min(1.0, value))
+
+    # 2. Probar porcentaje "85%"
+    pct_match = re.search(
+        r"([0-9]+(?:\.[0-9]+)?)\s*%", raw_text)
+    if pct_match:
+        return max(0.0, min(1.0,
+            float(pct_match.group(1)) / 100.0))
+
+    # 3. Probar decimal "0.85" tras "confianza"
+    dec_match = re.search(
+        r"(?:confianza|confidence)\s*(?:de|:)?\s*"
+        r"([0-1](?:\.[0-9]+)?)",
+        raw_text, re.IGNORECASE)
+    if dec_match:
+        return max(0.0, min(1.0,
+            float(dec_match.group(1))))
+
+    # 4. Default cuando el LLM no proporciona confianza
+    return 0.80
+\end{lstlisting}
+
+\subsubsection{Parsing de Diagnóstico Completo}
+
+El método \texttt{\_parse\_diagnosis\_response()} extrae una 4-tupla \texttt{(diagnosis\_name, justification, recommendations, confidence)} de la respuesta del LLM, utilizando expresiones regulares para cada campo. Si el formato estructurado no se encuentra, recurre a heurísticas para extraer al menos el nombre del diagnóstico y la justificación del texto bruto.
+
+\subsection{Resultado del Diagnóstico: 4-Tupla Estructurada}
+
+El método \texttt{diagnose()} de \texttt{OllamaService} retorna una tupla de 4 elementos:
+
+\begin{lstlisting}[caption={Resultado estructurado del diagnóstico LLM}, label={lst:diagnosis-result}]
+# Retorno de OllamaService.diagnose():
+# (diagnosis_name, justification, recommendations, confidence)
+# ej: ("Fallo de fuente de alimentacion",
+#      "Los sintomas indican...",
+#      ["Reemplazar fuente", "Verificar voltaje"],
+#      0.87)
+\end{lstlisting}
+
+El controlador recibe esta 4-tupla en \texttt{LLMDiagnosisThread} y extrae la confianza para construir el objeto \texttt{Diagnosis}:
+
+\begin{lstlisting}[caption={Construcción del objeto Diagnosis con confianza parseada}, label={lst:diagnosis-construction}]
+result = self.llm_service.diagnose(
+    self.symptoms, pdf_ctx, web_context_list,
+    self.mode, self.knowledge_model)
+
+if len(result) >= 4:
+    confidence = result[3]  # Parseada del LLM
+else:
+    confidence = 0.75      # Fallback para Mock
+
+diagnosis = Diagnosis(
+    name=result[0],
+    confidence=confidence,
+    recommendations=result[2])
+\end{lstlisting}
+
+\subsection{Gestión del Estado de Conexión}
+
+El controlador verifica la disponibilidad de Ollama al inicio en un hilo separado (\texttt{OllamaCheckThread}) y permite la reconexión en tiempo de ejecución:
+
+\begin{lstlisting}[caption={Verificación de disponibilidad de Ollama}, label={lst:ollama-check}]
+def _initialize_llm_service(self):
+    self.status_updated.emit(
+        "Verificando conexion con Ollama...")
+    self._ollama_check_thread = OllamaCheckThread()
+    self._ollama_check_thread.result.connect(
+        self._on_ollama_status_checked)
+    self._ollama_check_thread.start()
+\end{lstlisting}
+
+El resultado de esta verificación se muestra en la barra de estado de la ventana principal: si Ollama está disponible, se muestra \texttt{"Ollama: modelo"} en verde; si no, se muestra \texttt{"Ollama: Mock (sin IA real)"} en rojo. Esta información permite al usuario saber en todo momento qué servicio está generando los diagnósticos.

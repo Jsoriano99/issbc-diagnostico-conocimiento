@@ -1,0 +1,181 @@
+\section{Resultados}\label{sec:resultados}
+
+En esta sección se presentan los resultados obtenidos con el sistema, mostrando ejemplos concretos de diagnóstico con ambos enfoques y la interfaz de ventana unificada con navegación por barra lateral.
+
+\subsection{Interfaz de Ventana Unificada}
+
+El sistema presenta una \textbf{ventana principal única} con una barra lateral de navegación a la izquierda y un \texttt{QStackedWidget} a la derecha que intercambia páginas sin destruirlas. Esta arquitectura ofrece varias ventajas sobre el diseño anterior de diálogos flotantes:
+
+\begin{itemize}
+    \item \textbf{Persistencia de estado:} Todas las vistas mantienen su estado al cambiar de página, sin pérdida de datos ni re-renderizado.
+    \item \textbf{Navegación contextual:} La barra lateral indica el paso actual y deshabilita páginas que aún no están listas (p.ej., ``Diagnóstico'' se habilita solo tras evaluar hipótesis).
+    \item \textbf{Comparación directa:} Los resultados LLM y CommonKADS se muestran en secciones adyacentes dentro de la misma vista (\texttt{HypothesisView}), facilitando la comparación.
+    \item \textbf{Indicador de estado Ollama:} La barra superior muestra si el sistema está conectado a Ollama (IA real) o usando el servicio Mock (simulación).
+\end{itemize}
+
+\subsection{Ejemplo de Diagnóstico: Sobrecalentamiento y Reinicio Inesperado}
+
+A continuación se presenta un caso de diagnóstico para el conjunto de síntomas \verb|["Sobrecalentamiento", "Reinicio inesperado"]|, comparando las salidas de ambos motores.
+
+\subsubsection{Resultado CommonKADS}
+
+El motor de reglas CommonKADS aplica la regla \texttt{rule-overheat-005} (``Sobrecalentamiento'') cuya condición requiere exactamente estos dos síntomas. El resultado incluye:
+
+\begin{table}[H]
+\centering
+\caption{Resultado de diagnóstico CommonKADS para Sobrecalentamiento + Reinicio inesperado}
+\label{tab:ck-result-overheat}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Reglas aplicadas & \texttt{rule-overheat-005} (confianza: 0.88) \\
+Hipótesis inferidas & Compromiso del Sistema (confianza: 0.80, prioridad: high), Sobrecalentamiento del sistema (confianza: 0.88 a partir de la regla) \\
+Confianza global & 0.84 (media de las hipótesis inferidas) \\
+Explicación & Se aplicaron 1 reglas diagnósticas. Se inferaron 2 hipótesis. Confianza general: 84.0\% \\
+Recomendaciones & Investigar Compromiso del Sistema (confianza: 80.0\%) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Resultado LLM (Ollama)}
+
+El servicio LLM con Ollama (modelo \texttt{gemma3}) produce hipótesis con confianza real parseada de la respuesta del modelo:
+
+\begin{table}[H]
+\centering
+\caption{Resultado de diagnóstico LLM para Sobrecalentamiento + Reinicio inesperado}
+\label{tab:llm-result-overheat}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Hipótesis & Sobrecalentamiento por falta de ventilación (0.87), Fuente de alimentación degradada (0.75), Pasta térmica agotada (0.70), Problema de BIOS (0.45) \\
+Diagnóstico & Sobrecalentamiento por falta de mantenimiento \\
+Confianza (parseada del LLM) & 0.87 \\
+Justificación & El sistema presenta síntomas de sobrecalentamiento. Se recomienda verificar la ventilación y reemplazar la pasta térmica. \\
+Recomendaciones & Limpiar ventiladores y disipadores, Reemplazar pasta térmica, Verificar funcionamiento de ventiladores, Comprobar temperatura de CPU en BIOS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nótese que la confianza del diagnóstico LLM (0.87) se ha extraído directamente de la respuesta del modelo mediante el parser de confianza, no está \textit{hardcodeada}.
+
+\subsection{Ejemplo de Diagnóstico: Pantalla Azul y Lentitud}
+
+Para el conjunto de síntomas \verb|["Pantalla azul (BSOD)", "Lentitud general"]|, el sistema activa la regla de detección de malware.
+
+\subsubsection{Resultado CommonKADS}
+
+\begin{table}[H]
+\centering
+\caption{Resultado de diagnóstico CommonKADS para BSOD + Lentitud}
+\label{tab:ck-result-malware}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Reglas aplicadas & \texttt{rule-malware-001} ``Detección de Malware'' (confianza: 0.85) \\
+Hipótesis inferidas & Ataque de Ransomware (0.90, prioridad: critical), Compromiso del Sistema (0.80, prioridad: high) \\
+Confianza global & 0.85 \\
+Explicación & Se aplicaron 1 reglas diagnósticas. Se inferaron 2 hipótesis. Confianza general: 85.0\% \\
+Diagnóstico & Posible infección por malware \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Resultado LLM}
+
+\begin{table}[H]
+\centering
+\caption{Resultado de diagnóstico LLM para BSOD + Lentitud}
+\label{tab:llm-result-malware}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Campo} & \textbf{Valor} \\
+\midrule
+Hipótesis & Infección por malware (0.90), Corrupción de controladores (0.78), Fallo de disco duro (0.65), Sobrecalentamiento (0.50) \\
+Diagnóstico & Infección por malware con corrupción de sistema \\
+Confianza (parseada del LLM) & 0.90 \\
+Recomendaciones & Ejecutar análisis antivirus completo, Restaurar sistema a punto de restauración anterior, Verificar integridad de archivos de sistema \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Efecto del Modelo de Conocimiento en los Resultados}
+
+El sistema permite al usuario seleccionar un \textbf{modelo de conocimiento} (General, Hardware, Software, Redes) que especializa tanto los prompts del LLM como el enfoque del diagnóstico. Cuando se selecciona un modelo especializado, el LLM recibe una instrucción de enfoque adicional:
+
+\begin{table}[H]
+\centering
+\caption{Efecto del modelo de conocimiento en el diagnóstico LLM}
+\label{tab:knowledge-model-effect}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Modelo} & \textbf{Síntomas} & \textbf{Diagnóstico LLM (ejemplo)} \\
+\midrule
+General & Pantalla azul, Lentitud & Infección por malware (0.90) \\
+Hardware & Pantalla azul, Lentitud & Fallo de memoria RAM (0.85), Sobrecalentamiento GPU (0.72) \\
+Software & Pantalla azul, Lentitud & Controlador incompatible (0.82), Corrupción de registro (0.68) \\
+Redes & Sin conexión a internet & Ataque MITM en la red (0.78), Configuración DNS incorrecta (0.70) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Esta especialización permite dirigir el razonamiento del LLM hacia el área más relevante, mejorando la precisión de los diagnósticos cuando el problema pertenece a un dominio conocido.
+
+\subsection{Comparación Visual: CommonKADS vs.\ LLM}
+
+La vista \texttt{HypothesisView} presenta ambos resultados en un \texttt{QSplitter} vertical:
+
+\begin{itemize}
+    \item \textbf{Sección superior (``Hipótesis LLM -- Inteligencia Artificial''):} Tabla con columnas Causa, Confianza y Estado, donde el estado se colorea según la probabilidad (verde para ``Probable'', amarillo para ``Posible'', rojo para ``Descartada''). Los valores de confianza se parsean directamente de la respuesta del LLM (típicamente entre 0.85 y 0.90 para Ollama con \texttt{gemma3}).
+    \item \textbf{Sección inferior (``Resultados CommonKADS -- Motor de Reglas''):} Tabla con columnas Hipótesis, Confianza y Prioridad, seguida de las reglas aplicadas, explicación, recomendaciones y confianza general con indicador de color.
+\end{itemize}
+
+El usuario puede redimensionar las secciones arrastrando el divisor del \texttt{QSplitter}, y al navegar a ``CommonKADS'' desde la barra lateral, la vista ajusta automáticamente el divisor para enfatizar la sección CommonKADS.
+
+\subsection{Capturas de Pantalla de la Interfaz}
+
+Las siguientes figuras muestran la interfaz del sistema en diferentes estados del flujo de diagnóstico.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{4cm}\textit{Placeholder: Captura de pantalla de la ventana principal con barra lateral y vista de síntomas}\vspace{4cm}}}
+\caption{Ventana principal del Sistema de Diagnóstico con barra lateral de navegación}\label{fig:main-window}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{4cm}\textit{Placeholder: Captura de pantalla de la vista de hipótesis con secciones LLM y CommonKADS}\vspace{4cm}}}
+\caption{Vista de hipótesis con resultados LLM y CommonKADS lado a lado}\label{fig:hypothesis-view}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{4cm}\textit{Placeholder: Captura de pantalla de la vista de diagnóstico final}\vspace{4cm}}}
+\caption{Vista de diagnóstico final con recomendaciones}\label{fig:diagnosis-view}
+\end{figure}
+
+\subsection{Casos de Prueba}
+
+Se definieron los siguientes casos de prueba para validar el funcionamiento del sistema:
+
+\begin{table}[H]
+\centering
+\caption{Casos de prueba del sistema}
+\label{tab:test-cases}
+\begin{tabularx}{\textwidth}{cXll}
+\toprule
+\textbf{\#} & \textbf{Síntomas} & \textbf{CK Resultado} & \textbf{LLM Resultado} \\
+\midrule
+1 & No enciende, Sonido de pitido & Fallo de hardware (0.90) & Fuente de alimentación dañada (0.87) \\
+2 & Pantalla azul, Lentitud general & Malware (0.85) & Infección por malware (0.90) \\
+3 & Sin conexión a internet & Ataque de red (0.80) & Router/módem fuera de servicio (0.85) \\
+4 & Sobrecalentamiento, Reinicio inesperado & Sobrecalentamiento (0.88) & Sobrecalentamiento por falta de mantenimiento (0.87) \\
+5 & Pantalla negra, No enciende & --- (sin reglas para este par) & Cable de monitor desconectado (0.85) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El caso de prueba 5 es notable porque demuestra una ventaja del LLM: ante combinaciones de síntomas que no tienen una regla definida en CommonKADS, el LLM puede producir hipótesis razonables basadas en su conocimiento general, mientras que CommonKADS no produce conclusiones sin reglas aplicables. Las confianzas del LLM (en el rango 0.85--0.90) se obtienen directamente del parseo de la respuesta del modelo, no son valores predefinidos.

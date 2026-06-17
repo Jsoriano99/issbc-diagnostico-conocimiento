@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# AI / Agent tools
+.agent/
+.opencode/
+.claude/
+.cursor/
+.copilot/
+.gemini/
+.atl/
+
+# Node.js (Slidev)
+presentacion/node_modules/
+proyecto-final/node_modules/
+proyecto-final/.nuxt/
+proyecto-final/.slidev/
+
+# Build artifacts
+presentacion/dist/
+*.pyc
+*.pyo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# LaTeX build artifacts
+memoria/*.aux
+memoria/*.log
+memoria/*.out
+memoria/*.toc
+memoria/*.bbl
+memoria/*.blg
+memoria/*.synctex.gz
+
+# Video files (too large for GitHub)
+*.mkv
+*.mp4
+*.avi
+*.mov
+
+# Old/unrelated projects
+proyecto-final/

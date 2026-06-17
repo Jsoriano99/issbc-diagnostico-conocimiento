@@ -1,0 +1,95 @@
+\section{Introducción}
+
+El diagnóstico de incidentes en sistemas informáticos constituye una tarea inherentemente compleja que requiere tanto conocimiento especializado como capacidad de razonamiento ante situaciones ambiguas. En el ámbito de los sistemas software basados en conocimiento, este desafío ha sido abordado históricamente mediante metodologías formales de Ingeniería del Conocimiento, y más recientemente, a través de Modelos de Lenguaje de Gran Escala (LLM).
+
+El presente trabajo fin de curso tiene como objetivo central desarrollar un \textbf{Sistema de Diagnóstico Informático Basado en Conocimiento} que integra dos aproximaciones tecnológicas distintas para el diagnóstico de averías de PC e incidentes de ciberseguridad:
+
+\begin{enumerate}
+    \item \textbf{Ingeniería del Conocimiento Clásica:} Utilizando la metodología estructurada \textit{CommonKADS} para modelar el conocimiento experto en forma de reglas de producción y árboles de inferencia.
+    \item \textbf{Inteligencia Artificial Moderna:} Empleando Modelos de Lenguaje de Gran Escala (LLM) ejecutados localmente mediante \textit{Ollama}, que procesan descripciones de síntomas en lenguaje natural para producir diagnósticos y recomendaciones.
+\end{enumerate}
+
+\subsection{Contexto de la Asignatura}
+
+La asignatura de Ingeniería de Sistemas Software Basados en Conocimiento (ISSBC) aborda el diseño y desarrollo de sistemas que utilizan conocimiento experto para resolver problemas complejos. En el marco de esta asignatura, se estudian metodologías formales como CommonKADS para la modelización del conocimiento, así como técnicas modernas de inteligencia artificial, incluyendo los Modelos de Lenguaje de Gran Escala (LLM). El trabajo fin de curso constituye la aplicación práctica de los conocimientos teóricos adquiridos, integrando ambos paradigmas en un sistema funcional.
+
+\subsection{Problemas y Tipos de Problemas en Inteligencia Artificial}
+
+La Inteligencia Artificial aborda una amplia tipología de problemas que pueden clasificarse según su estructura y naturaleza:
+
+\begin{itemize}
+    \item \textbf{Problemas bien definidos:} Aquellos con reglas claras, estados posibles conocidos y objetivos medibles (e.g., juegos de tablero, planificación de rutas). Se resuelven eficazmente mediante algoritmos de búsqueda y optimización.
+    
+    \item \textbf{Problemas de diagnóstico:} Requieren identificar la causa de un conjunto de síntomas observables a partir de conocimiento experto. Son inherentemente ambiguos, ya que múltiples causas pueden producir síntomas similares. Este es el tipo de problema que aborda nuestro sistema.
+    
+    \item \textbf{Problemas de clasificación y reconocimiento de patrones:} Asignar entradas a categorías predefinidas (e.g., reconocimiento de imágenes, filtrado de spam).
+    
+    \item \textbf{Problemas de razonamiento bajo incertidumbre:} Donde la información disponible es incompleta o imprecisa, requiriendo mecanismos de manejo de probabilidad y grados de certeza.
+    
+    \item \textbf{Problemas de generación y comprensión de lenguaje natural:} Donde el objetivo es interpretar o producir texto coherente, campo donde destacan los modelos de lenguaje actuales.
+\end{itemize}
+
+El diagnóstico informático, dominio de este trabajo, es simultáneamente un problema de diagnóstico y de razonamiento bajo incertidumbre: la identificación de la causa raíz requiere tanto conocimiento experto estructurado como capacidad de interpretar descripciones en lenguaje natural.
+
+\subsection{Paradigmas de Abordaje de los Problemas de IA}
+
+Históricamente, los problemas de IA se han abordado desde dos paradigmas principales:
+
+\begin{enumerate}
+    \item \textbf{Ingeniería del Conocimiento (enfoque simbólico):} Representa el conocimiento experto de forma explícita mediante reglas, ontologías y árboles de decisión. Su ventaja principal es la \textit{explicabilidad}: el razonamiento es trazable y auditable. CommonKADS es la metodología de referencia en este paradigma, proporcionando un marco estructurado para la modelización, adquisición y despliegue de sistemas basados en conocimiento.
+    
+    \item \textbf{Aprendizaje Automático y Modelos de Lenguaje (enfoque subsimbólico):} Los modelos aprenden patrones a partir de grandes volúmenes de datos sin necesidad de programar reglas explícitas. Los LLM, como los ejecutados mediante Ollama, representan el estado del arte en este paradigma, ofreciendo flexibilidad y cobertura pero con un razonamiento menos transparente.
+\end{enumerate}
+
+Nuestro trabajo adopta un enfoque híbrido que integra ambos paradigmas, comparando sus fortalezas y debilidades en un dominio práctico de diagnóstico informático.
+
+\subsection{Análisis del Problema y Selección de la Tarea}
+
+El diagnóstico informático es un dominio especialmente adecuado para comparar ambos paradigmas:
+
+\begin{itemize}
+    \item \textbf{Estructurabilidad parcial:} Las averías de hardware y los incidentes de ciberseguridad siguen patrones reconocibles que pueden codificarse en reglas, pero también presentan variaciones imprevistas que requieren razonamiento flexible.
+    \item \textbf{Disponibilidad de conocimiento experto:} Existe documentación técnica extensa (guías de resolución de problemas, manuales de hardware, guías MITRE ATT\&CK para ciberseguridad) que alimenta la base de conocimientos CommonKADS.
+    \item \textbf{Naturaleza del diagnóstico:} La tarea de inferir la causa a partir de síntomas es intrínsecamente un problema de razonamiento bajo incertidumbre con posibilidad de múltiples hipótesis concurrentes.
+\end{itemize}
+
+Se seleccionó la tarea de diagnóstico unificado (hardware, software y ciberseguridad) porque permite evaluar cómo cada paradigma maneja dominios con distinto grado de estructurabilidad: las averías de hardware son más reglamentadas, mientras que los incidentes de ciberseguridad requieren mayor adaptabilidad.
+
+\subsection{Modelo de Conocimiento Utilizado}
+
+El sistema implementa el modelo de conocimiento de CommonKADS a través de un motor de reglas de producción con encadenamiento hacia atrás. La base de conocimiento incluye:
+
+\begin{itemize}
+    \item \textbf{Síntomas diagnósticos:} 12 síntomas predefinidos organizados en categorías (Hardware, Software, Ciberseguridad).
+    \item \textbf{Hipótesis de diagnóstico:} 3 hipótesis principales con niveles de prioridad (crítico, alto, medio).
+    \item \textbf{Reglas de producción:} 5 reglas con emparejamiento flexible de síntomas por substrings, habilitación por modelo de conocimiento y niveles de confianza configurables.
+\end{itemize}
+
+El modelo se detalla en profundidad en la Sección~\ref{sec:modelo-conocimiento}.
+
+\subsection{Objetivos del Proyecto}
+
+Los objetivos específicos del proyecto son los siguientes:
+
+\begin{itemize}
+    \item Diseñar e implementar un motor de inferencia basado en CommonKADS con reglas de producción estructuradas para el dominio de diagnóstico informático.
+    \item Integrar un servicio LLM (Ollama) como alternativa de razonamiento, con capacidad de \textit{fallback} automático a un servicio simulado (\textit{Mock}) cuando Ollama no esté disponible.
+    \item Desarrollar una aplicación de escritorio con arquitectura MVC y ventana unificada con navegación por barra lateral que permita la interacción del usuario y la comparación directa de ambos enfoques de diagnóstico.
+    \item Implementar un sistema de lectura de documentos PDF que proporcione contexto técnico adicional al LLM para mejorar la precisión diagnóstica.
+    \item Integrar fuentes web como contexto adicional para el LLM, permitiendo al usuario añadir referencias con título, URL y resumen.
+    \item Realizar un estudio comparativo entre ambos enfoques en términos de precisión, explicabilidad, flexibilidad y robustez.
+\end{itemize}
+
+\subsection{Alcance}
+
+El dominio de aplicación cubre el diagnóstico de averías de PC e incidentes de ciberseguridad en entornos de usuario final, limitado a tres categorías principales:
+
+\begin{enumerate}
+    \item \textbf{Averías de Hardware:} Problemas de fuente de alimentación, sobrecalentamiento, fallos de memoria RAM, disco duro, GPU, y periféricos.
+    \item \textbf{Problemas de Software:} Pantallas azules (BSOD), errores de controladores, lentitud del sistema, infecciones por malware.
+    \item \textbf{Incidentes de Ciberseguridad:} Ataques de red, phishing, ransomware, y compromisos del sistema.
+\end{enumerate}
+
+\subsection{Estructura del Documento}
+
+El resto de este documento se organiza de la siguiente forma: la Sección~\ref{sec:modelo-conocimiento} describe el modelo de conocimiento basado en CommonKADS; la Sección~\ref{sec:diseno-sistema} detalla la arquitectura y el diseño del sistema; la Sección~\ref{sec:integracion-llm} explica la integración con el servicio LLM; la Sección~\ref{sec:resultados} presenta los resultados obtenidos; la Sección~\ref{sec:discusion-comparativa} establece la discusión comparativa entre ambos enfoques; y la Sección~\ref{sec:conclusiones} expone las conclusiones y el trabajo futuro.

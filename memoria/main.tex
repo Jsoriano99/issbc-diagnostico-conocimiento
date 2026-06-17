@@ -1,0 +1,125 @@
+\documentclass[12pt, a4paper]{article}
+
+% Paquetes esenciales
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish, es-tabla]{babel}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyvrb}
+\usepackage{tabularx}
+\usepackage{multirow}
+
+% Configuración de márgenes
+\geometry{left=2.5cm, right=2.5cm, top=3cm, bottom=3cm}
+\setlength{\headheight}{14.5pt}
+\addtolength{\topmargin}{-2.5pt}
+
+% Configuración de enlaces
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    filecolor=magenta,
+    urlcolor=cyan!60!black,
+    pdftitle={Memoria TFC -- Sistema de Diagnóstico Informático Basado en Conocimiento},
+    pdfpagemode=FullScreen,
+}
+
+% Configuración de listings (código Python)
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue!80!black}\bfseries,
+    stringstyle=\color{red!70!black},
+    commentstyle=\color{green!50!black}\itshape,
+    numberstyle=\tiny\color{gray},
+    numbers=left,
+    numbersep=5pt,
+    frame=single,
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    morekeywords={self, True, False, None, as, with, async, await},
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1,
+}
+
+% Encabezados y pie de página
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Sistema de Diagnóstico Informático Basado en Conocimiento}
+\fancyhead[R]{TFC -- ISSBC}
+\fancyfoot[C]{\thepage}
+
+% Estilo de título de sección
+\titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{1em}{}
+
+\begin{document}
+
+% Portada
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+
+    {\Huge \textbf{Universidad de Córdoba}}\\[0.5cm]
+    {\large \textbf{Escuela Politécnica Superior}}\\[2.5cm]
+
+    {\LARGE \textbf{Sistema de Diagnóstico Informático\\[0.3cm] Basado en Conocimiento:\\[0.3cm] CommonKADS + LLM}}\\[2cm]
+
+    {\Large \textbf{Estudio Comparativo entre Ingeniería del Conocimiento\\[0.2cm] y Modelos de Lenguaje de Gran Escala}}\\[2.5cm]
+
+    {\Large Trabajo Fin de Curso -- Curso Académico 2025-2026}\\[0.5cm]
+    {\Large Asignatura: Ingeniería de Sistemas Software\\[0.1cm] Basados en Conocimiento}\\[3cm]
+
+    \begin{minipage}{0.4\textwidth}
+        \begin{flushleft} \large
+            \emph{Autor:}\\
+            D.\ Jorge \textsc{Soriano Pijuán}
+        \end{flushleft}
+    \end{minipage}
+    ~
+    \begin{minipage}{0.4\textwidth}
+        \begin{flushright} \large
+            \emph{Profesor:} \\
+            D.\ Antonio \textsc{Calvo Cuenca}
+        \end{flushright}
+    \end{minipage}\\[4cm]
+
+    \vfill
+    {\large \today}\\[1cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% Inclusión de las secciones
+\input{sections/01_introduccion}
+\input{sections/02_modelo_conocimiento}
+\input{sections/03_diseno_sistema}
+\input{sections/04_integracion_llm}
+\input{sections/05_resultados}
+\input{sections/06_discusion_comparativa}
+\input{sections/07_conclusiones}
+\input{sections/08_bibliografia}
+\input{sections/09_recursos_web}
+\input{sections/10_hiperenlaces}
+
+\end{document}

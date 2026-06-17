@@ -1,0 +1,240 @@
+\section{Diseño del Sistema}\label{sec:diseno-sistema}
+
+El sistema sigue una arquitectura \textbf{Modelo-Vista-Controlador (MVC)} que separa claramente la lógica de negocio, la interfaz de usuario y la coordinación entre ambos. Una característica distintiva del diseño es la \textbf{ventana unificada} con navegación por barra lateral, que reemplaza el patrón de diálogos flotantes por un \texttt{QStackedWidget} con páginas persistentes.
+
+\subsection{Arquitectura General}
+
+La aplicación se estructura en los siguientes módulos principales:
+
+\begin{itemize}
+    \item \textbf{Model (\texttt{model/diagnosis\_model.py}):} Contiene las estructuras de datos y la lógica de estado de la aplicación.
+    \item \textbf{View (\texttt{view/}):} Conjunto de vistas implementadas como \texttt{QWidget} persistentes dentro de un \texttt{QStackedWidget}.
+    \item \textbf{Controller (\texttt{controller/main\_controller.py}):} Orquestador que coordina el Modelo, la Vista, CommonKADS y el servicio LLM.
+    \item \textbf{CommonKADS Engine (\texttt{commonkads/engine.py}):} Motor de inferencia basado en reglas con emparejamiento flexible de síntomas.
+    \item \textbf{LLM Service (\texttt{llm\_service/}):} Servicio de inferencia LLM con Ollama (streaming vía API REST) y \textit{fallback} automático a Mock.
+    \item \textbf{PDF Reader (\texttt{pdf\_reader/reader.py}):} Extractor de texto de documentos PDF para contexto LLM.
+\end{itemize}
+
+La Figura~\ref{fig:arquitectura-mvc} ilustra la arquitectura MVC del sistema.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.9\textwidth}{\centering\vspace{3cm}\textit{Placeholder: Diagrama de arquitectura MVC del Sistema de Diagnóstico Unificado}\\[0.5cm] \small Model $\leftrightarrow$ Controller $\leftrightarrow$ View $\leftrightarrow$ User\\ CommonKADS Engine + LLM Service $\leftrightarrow$ Controller\vspace{3cm}}}
+\caption{Arquitectura MVC del Sistema de Diagnóstico Unificado}\label{fig:arquitectura-mvc}
+\end{figure}
+
+\subsection{Ventana Unificada con Navegación por Barra Lateral}
+
+A diferencia de un diseño basado en diálogos flotantes, el sistema implementa una \textbf{ventana principal única} (\texttt{MainWindow}) que utiliza un \texttt{QSplitter} horizontal con dos paneles:
+
+\begin{enumerate}
+    \item \textbf{Barra lateral izquierda (\texttt{QListWidget}):} Navegación con 7 elementos que representan los pasos del flujo de diagnóstico. Los elementos se habilitan progresivamente conforme avanza el flujo (p.ej., ``Hipótesis'' y ``Diagnóstico'' están deshabilitados inicialmente).
+    \item \textbf{Panel derecho (\texttt{QStackedWidget}):} Contiene las 6 páginas de vista, donde cada página es un \texttt{QWidget} persistente que se intercambia sin destruirse.
+\end{enumerate}
+
+La barra lateral presenta los siguientes elementos de navegación:
+
+\begin{table}[H]
+\centering
+\caption{Elementos de navegación de la barra lateral}
+\label{tab:sidebar-items}
+\begin{tabularx}{\textwidth}{clXl}
+\toprule
+\textbf{\#} & \textbf{Etiqueta} & \textbf{Descripción} & \textbf{Habilitado} \\
+\midrule
+0 & Síntomas & Selección de síntomas, modo y modelo de conocimiento & Sí \\
+1 & Fuentes PDF & Gestión de documentos PDF para contexto LLM & Sí \\
+2 & Fuentes Web & Añadir fuentes web con título, URL y resumen & Sí \\
+3 & Hipótesis & Resultados de evaluación LLM y CommonKADS & No (se habilita) \\
+4 & Diagnóstico & Diagnóstico final con confianza y recomendaciones & No (se habilita) \\
+5 & Justificación & Justificación detallada con referencias & No (se habilita) \\
+6 & CommonKADS & Resultados del motor de reglas (comparte vista con Hipótesis) & No (se habilita) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nótese que el elemento ``CommonKADS'' comparte la página de ``Hipótesis'' (\texttt{PAGE\_HYPOTHESIS = 3}), ya que la vista \texttt{HypothesisView} contiene secciones dedicadas tanto para resultados LLM como para resultados CommonKADS, organizadas en un \texttt{QSplitter} vertical.
+
+\subsection{Modelo de Datos}
+
+El modelo de datos se implementa en la clase \texttt{DiagnosisModel}, que gestiona todo el estado de la aplicación:
+
+\begin{lstlisting}[caption={Estructuras de datos del modelo}, label={lst:model-dataclasses}]
+@dataclass
+class WebSource:
+    title: str
+    url: str
+    summary: str
+    accessed_date: str
+
+@dataclass
+class Hypothesis:
+    name: str
+    confidence: float  # 0.0 to 1.0
+    status: str        # "Descartada", "Posible", "Probable"
+
+@dataclass
+class Diagnosis:
+    name: str
+    confidence: float  # 0.0 to 1.0
+    recommendations: List[str]
+\end{lstlisting}
+
+El modelo mantiene listas de síntomas seleccionados, hipótesis evaluadas, el diagnóstico final, rutas de PDFs, contenido extraído de PDFs (\texttt{pdf\_context}), fuentes web (\texttt{WebSource}), contexto web manual, y el contexto de operación (modo Local/Web, modelo de conocimiento General/Hardware/Software/Redes). Destaca la inclusión de \texttt{pdf\_context} como lista de textos extraídos y \texttt{web\_context} como texto consolidado, ambos inyectados en los prompts del LLM.
+
+\subsection{Vistas como Páginas Persistentes}
+
+La interfaz gráfica se distribuye en 6 vistas implementadas como \texttt{QWidget} persistentes (no diálogos modales), cada una con una responsabilidad específica:
+
+\begin{enumerate}
+    \item \textbf{\texttt{SymptomsView}:} Entrada de síntomas mediante checkboxes, selector de modelo de conocimiento (General/Hardware/Software/Redes) y modo de operación (Local/Web). Emite señales para evaluar hipótesis, diagnosticar y navegar a otras páginas.
+    \item \textbf{\texttt{PdfView}:} Gestión de documentos PDF para proporcionar contexto técnico al LLM. Permite añadir, eliminar y limpiar PDFs.
+    \item \textbf{\texttt{WebSourcesView}:} Gestión de fuentes web con campos de título, URL y resumen. Incluye un diálogo de alta (\texttt{AddWebSourceDialog}) con los tres campos necesarios.
+    \item \textbf{\texttt{HypothesisView}:} Vista dual con resultados de evaluación. La sección superior muestra hipótesis LLM en una tabla; la sección inferior muestra resultados CommonKADS (tabla de hipótesis, reglas aplicadas, explicación y recomendaciones) con una etiqueta de confianza general.
+    \item \textbf{\texttt{DiagnosisView}:} Diagnóstico final con nombre, confianza y recomendaciones.
+    \item \textbf{\texttt{JustificationView}:} Justificación detallada del diagnóstico con referencias a PDFs y fuentes web.
+\end{enumerate}
+
+La \texttt{MainWindow} orquesta la navegación mediante el método \texttt{switch\_to\_page(page\_name)}, que intercambia la página visible en el \texttt{QStackedWidget} y resalta el elemento correspondiente en la barra lateral. Las páginas que aún no deben estar disponibles se deshabilitan en la barra lateral mediante \texttt{enable\_page(page\_name)}, que restablece la bandera \texttt{Qt.ItemFlag.ItemIsEnabled} del elemento correspondiente.
+
+\subsection{Controlador Unificado}
+
+El \texttt{UnifiedDiagnosisController} es el componente central que coordina la interacción entre el Modelo, la Vista, el motor CommonKADS y el servicio LLM. Sus responsabilidades principales incluyen:
+
+\begin{itemize}
+    \item Inicialización del servicio LLM con verificación automática de disponibilidad de Ollama (en un hilo separado).
+    \item Gestión de operaciones no bloqueantes mediante \texttt{QThread} para evaluación de hipótesis y diagnóstico.
+    \item Coordinación de la evaluación dual (CommonKADS + LLM) para comparación simultánea.
+    \item Extracción y gestión del contexto PDF (\texttt{\_extract\_pdf\_context}) para mejorar la precisión del LLM.
+    \item Gestión de fuentes web mediante objetos \texttt{WebSource} con título, URL y resumen.
+    \item Comunicación con la vista mediante señales Qt (\texttt{pyqtSignal}) y métodos directos sobre la ventana principal.
+    \item Selección dinámica del modelo de conocimiento que afecta los prompts del LLM y la evaluación de CommonKADS.
+\end{itemize}
+
+El controlador define los siguientes hilos de ejecución para evitar bloquear la interfaz:
+
+\begin{lstlisting}[caption={Hilos de ejecución del controlador}, label={lst:threads}]
+class LLMEvaluationThread(QThread):
+    """Evaluacion de hipotesis via LLM sin bloquear la UI."""
+    finished = pyqtSignal(list)
+    error = pyqtSignal(str)
+
+class CommonKADSEvaluationThread(QThread):
+    """Evaluacion via CommonKADS sin bloquear la UI."""
+    finished = pyqtSignal(dict)
+    error = pyqtSignal(str)
+
+class LLMDiagnosisThread(QThread):
+    """Diagnostico LLM sin bloquear la UI.
+    Resultado: 4-tupla (nombre, justificacion,
+    recomendaciones, confianza)."""
+    finished = pyqtSignal(object, str)
+    error = pyqtSignal(str)
+
+class OllamaCheckThread(QThread):
+    """Verificacion de disponibilidad de Ollama."""
+    result = pyqtSignal(dict)
+\end{lstlisting}
+
+\subsection{Flujo de Diagnóstico}
+
+El flujo completo de diagnóstico sigue esta secuencia:
+
+\begin{enumerate}
+    \item El usuario selecciona síntomas y configura el modelo de conocimiento (General/Hardware/Software/Redes) y el modo de operación en \texttt{SymptomsView}.
+    \item Opcionalmente, puede cargar PDFs técnicos (cuyo texto se extrae automáticamente mediante \texttt{PDFReader}) y añadir fuentes web con título, URL y resumen como contexto adicional.
+    \item Al pulsar ``Evaluar Hipótesis'', el controlador lanza simultáneamente:
+    \begin{itemize}
+        \item \texttt{CommonKADSEvaluationThread}: Evaluación basada en reglas con emparejamiento flexible de síntomas.
+        \item \texttt{LLMEvaluationThread}: Evaluación mediante LLM con contexto PDF y modelo de conocimiento especializado.
+    \end{itemize}
+    \item Los resultados CommonKADS se almacenan (\texttt{\_last\_commonkads\_result}) y se muestran en la sección dedicada de \texttt{HypothesisView}. Los resultados LLM se muestran en la sección superior de la misma vista.
+    \item Al pulsar ``Diagnosticar'', se lanza \texttt{LLMDiagnosisThread} para generar el diagnóstico completo, que retorna una 4-tupla: (nombre, justificación, recomendaciones, confianza).
+    \item La confianza del diagnóstico se parsea directamente de la respuesta del LLM (no está \textit{hardcodeada}), buscando patrones como \texttt{CONFIANZA: 0.85} o porcentajes.
+    \item Los resultados se muestran en las páginas correspondientes, permitiendo la comparación directa entre ambos enfoques dentro de una misma ventana.
+\end{enumerate}
+
+\subsection{Patrón de Señales Qt y Navegación}
+
+La comunicación entre vista y controlador se realiza mediante señales Qt, implementando un patrón observador desacoplado. La \texttt{MainWindow} conecta las señales de cada vista con los manejadores del controlador en su método \texttt{\_connect\_view\_signals()}:
+
+\begin{lstlisting}[caption={Conexión de señales en MainWindow}, label={lst:signal-connections}]
+# SymptomsView signals
+sv.symptoms_changed.connect(
+    controller._on_symptoms_changed)
+sv.evaluate_hypotheses_clicked.connect(
+    controller._on_evaluate_hypotheses)
+sv.diagnose_clicked.connect(
+    controller._on_diagnose)
+sv.knowledge_model_changed.connect(
+    controller._on_knowledge_model_changed)
+sv.show_commonkads_clicked.connect(
+    controller._on_show_commonkads)
+
+# PdfView signals
+pv.add_pdf_clicked.connect(controller._on_add_pdf)
+pv.remove_pdf_clicked.connect(
+    controller._on_remove_pdf)
+
+# WebSourcesView signals
+wv.add_web_source_clicked.connect(
+    controller._on_add_web_source)
+wv.remove_web_source_clicked.connect(
+    controller._on_remove_web_source)
+
+# Navigation signals (cross-view)
+hv.navigate_to_symptoms.connect(
+    lambda: self.switch_to_page("symptoms"))
+dv.navigate_to_symptoms.connect(
+    lambda: self.switch_to_page("symptoms"))
+\end{lstlisting}
+
+Las señales principales del controlador son:
+
+\begin{table}[H]
+\centering
+\caption{Señales principales del controlador}
+\label{tab:signals}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Señal} & \textbf{Descripción} \\
+\midrule
+\texttt{hypotheses\_updated} & Emitida cuando se actualizan las hipótesis evaluadas (LLM) \\
+\texttt{diagnosis\_updated} & Emitida al completarse un diagnóstico \\
+\texttt{justification\_updated} & Emitida al actualizarse la justificación \\
+\texttt{commonkads\_result\_updated} & Emitida con los resultados del motor CommonKADS \\
+\texttt{ollama\_status\_updated} & Emitida al cambiar el estado de conexión de Ollama \\
+\texttt{loading\_started/finished} & Emitidas para mostrar/ocultar indicadores de progreso \\
+\texttt{status\_updated} & Emitida para actualizar la barra de estado \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La navegación entre páginas se realiza exclusivamente mediante \texttt{switch\_to\_page(page\_name)}, donde \texttt{page\_name} es uno de: \texttt{"symptoms"}, \texttt{"pdfs"}, \texttt{"web\_sources"}, \texttt{"hypothesis"}, \texttt{"diagnosis"}, \texttt{"justification"}, \texttt{"commonkads"}. Este diseño evita la creación y destrucción repetida de diálogos y mantiene el estado de todas las vistas de forma persistente.
+
+\subsection{Plataforma Hardware}
+
+El sistema no requiere hardware especializado para su ejecución. Los requisitos mínimos son:
+
+\begin{itemize}
+    \item \textbf{Procesador:} Cualquier procesador moderno de 64 bits (Intel Core i3 o equivalente).
+    \item \textbf{Memoria RAM:} 4\,GB mínimos, recomendados 8\,GB para ejecutar modelos LLM locales.
+    \item \textbf{Almacenamiento:} 2\,GB para la aplicación y bibliotecas Python; adicionalmente, 4--8\,GB para cada modelo LLM de Ollama.
+    \item \textbf{GPU:} Opcional. Los modelos LLM se ejecutan en CPU por defecto mediante Ollama, aunque la disponibilidad de GPU (NVIDIA con CUDA) acelera significativamente la inferencia.
+    \item \textbf{Red:} No se requiere conexión a Internet para el funcionamiento en modo Local con el servicio Mock. La conexión solo es necesaria para descargar modelos Ollama.
+\end{itemize}
+
+\subsection{Plataforma Software}
+
+\begin{itemize}
+    \item \textbf{Sistema operativo:} GNU/Linux (Ubuntu 22.04 LTS probado), Windows 10/11, macOS 12+.
+    \item \textbf{Python:} Versión 3.10 o superior.
+    \item \textbf{Framework GUI:} PyQt6 (enlaces Qt6 para Python).
+    \item \textbf{Motor de inferencia:} CommonKADS implementado en Python puro (sin dependencias externas).
+    \item \textbf{Servicio LLM:} Ollama v0.5+ ejecutando modelos locales (gemma3, deepseek-r1, cogito). Fallback automático a MockLLMService cuando Ollama no está disponible.
+    \item \textbf{Lector de PDF:} PyPDF2 para extracción de texto de documentación técnica.
+    \item \textbf{Peticiones HTTP:} Librería \texttt{requests} para comunicación con la API REST de Ollama.
+    \item \textbf{Control de versiones:} Git con repositorio en GitHub.
+\end{itemize}
+
+El código fuente está disponible en: \url{https://github.com/Jsoriano99/issbc-diagnostico-conocimiento}

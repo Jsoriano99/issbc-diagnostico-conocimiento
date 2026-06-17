@@ -1,0 +1,130 @@
+\section{Discusión Comparativa}\label{sec:discusion-comparativa}
+
+El propósito central de este proyecto es establecer una comparación rigurosa entre la Ingeniería del Conocimiento Clásica (CommonKADS) y los Modelos de Lenguaje de Gran Escala (LLM) como aproximaciones al diagnóstico informático. A continuación se analizan las fortalezas y debilidades de cada enfoque y se establecen recomendaciones para su aplicación.
+
+\subsection{CommonKADS: Razonamiento Estructurado}
+
+\subsubsection{Fortalezas}
+
+\begin{itemize}
+    \item \textbf{Determinismo:} Las reglas de producción producen siempre el mismo resultado para los mismos síntomas de entrada. No hay variabilidad entre ejecuciones, lo que facilita la auditoría y la reproducibilidad.
+
+    \item \textbf{Explicabilidad total:} Cada conclusión puede rastrearse hasta las reglas específicas que se activaron, proporcionando una cadena de razonamiento transparente y comprensible para el usuario.
+
+    \item \textbf{Eficiencia computacional:} La evaluación de reglas es una operación de complejidad proporcional al número de reglas activas, sin dependencia de servicios externos ni consumo de recursos GPU.
+
+    \item \textbf{Precisión en dominios conocidos:} Cuando el conocimiento experto está bien modelado y las reglas cubren adecuadamente el espacio de problemas, CommonKADS produce diagnósticos altamente fiables.
+
+    \item \textbf{No requiere conectividad:} El motor de inferencia opera completamente en local sin dependencias de servicios externos ni modelos de IA.
+\end{itemize}
+
+\subsubsection{Debilidades}
+
+\begin{itemize}
+    \item \textbf{Rigidez:} Ante combinaciones de síntomas no contempladas en las reglas, el motor no produce resultados. No existe mecanismo de generalización.
+
+    \item \textbf{Costo de mantenimiento:} Añadir nuevo conocimiento requiere la creación manual de reglas, lo que implica tiempo y expertise especializado.
+
+    \item \textbf{Incompletitud inevitable:} Es imposible anticipar todas las combinaciones de síntomas posibles, lo que genera \textit{gaps} en la cobertura diagnóstica.
+
+    \item \textbf{Falta de matices:} Las reglas son binarias (se activan o no), sin capacidad de manejar grados de incertidumbre más allá del valor de confianza preasignado.
+\end{itemize}
+
+\subsection{LLM: Razonamiento Flexible}
+
+\subsubsection{Fortalezas}
+
+\begin{itemize}
+    \item \textbf{Flexibilidad:} El LLM puede procesar descripciones de síntomas en lenguaje natural, incluyendo entradas ambiguas, incompletas o con variaciones terminológicas.
+
+    \item \textbf{Cobertura amplia:} Al aprovechar su conocimiento general preentrenado, el LLM puede producir hipótesis razonables incluso para combinaciones de síntomas sin reglas explícitas.
+
+    \item \textbf{Capacidad de adaptación contextual:} La integración de documentos PDF y fuentes web permite al LLM incorporar conocimiento técnico actualizado que no estaba presente en su entrenamiento original. La especialización por modelo de conocimiento (Hardware, Software, Redes) dirige el razonamiento del LLM hacia el dominio más relevante.
+
+    \item \textbf{Multilingüismo y expresividad:} Las justificaciones del LLM se expresan en lenguaje natural, lo que las hace más accesibles para usuarios no técnicos.
+
+    \item \textbf{Escalabilidad:} Añadir nuevo conocimiento no requiere escribir reglas; basta con proporcionar contexto adicional o actualizar el modelo.
+\end{itemize}
+
+\subsubsection{Debilidades}
+
+\begin{itemize}
+    \item \textbf{No determinismo:} El mismo conjunto de síntomas puede producir diagnósticos diferentes en ejecuciones sucesivas, lo que dificulta la auditoría y la reproducibilidad.
+
+    \item \textbf{Alucinaciones:} El LLM puede generar información plausible pero incorrecta, incluyendo diagnósticos que no se corresponden con los síntomas reales.
+
+    \item \textbf{Dependencia del servicio:} Requiere una instancia de Ollama ejecutándose localmente, consume recursos GPU significativos y tiene latencias elevadas (hasta 120 segundos).
+
+    \item \textbf{Parsing frágil:} Aunque se implementa un parser robusto con mecanismos de \textit{fallback}, el LLM no siempre respeta el formato solicitado en los prompts, lo que puede degradar la calidad de los resultados.
+
+    \item \textbf{Explicabilidad limitada:} Aunque el LLM genera justificaciones textuales, estas no son rastreables a reglas específicas, lo que reduce la confianza en contextos críticos. Sin embargo, la visualización conjunta de resultados CommonKADS y LLM en la misma vista permite al usuario contrastar ambas explicaciones.
+\end{itemize}
+
+\subsection{Comparación Cuantitativa}
+
+La Tabla~\ref{tab:comparison} resume la comparación cuantitativa entre ambos enfoques:
+
+\begin{table}[H]
+\centering
+\caption{Comparación cuantitativa entre CommonKADS y LLM}
+\label{tab:comparison}
+\begin{tabularx}{\textwidth}{lcc}
+\toprule
+\textbf{Criterio} & \textbf{CommonKADS} & \textbf{LLM (Ollama)} \\
+\midrule
+Determinismo & Completo & Parcial \\
+Explicabilidad & Alta (reglas explícitas) & Media (texto natural) \\
+Cobertura & Limitada a reglas & Amplia (conocimiento general) \\
+Tiempo de respuesta & Milisegundos & 10--120 segundos \\
+Requisitos de hardware & Mínimos & GPU recomendada \\
+Mantenimiento & Manual (reglas) & Automático (contexto/modelo) \\
+Manejo de ambigüedad & No & Sí \\
+Dependencia externa & Ninguna & Ollama en ejecución \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{¿Cuándo Usar Cada Enfoque?}
+
+\begin{itemize}
+    \item \textbf{CommonKADS es preferible cuando:}
+    \begin{itemize}
+        \item Se requiere reproducibilidad total (auditoría, certificación).
+        \item El dominio está bien definido con pocas variaciones.
+        \item Los recursos computacionales son limitados.
+        \item La transparencia del razonamiento es crítica.
+    \end{itemize}
+
+    \item \textbf{LLM es preferible cuando:}
+    \begin{itemize}
+        \item El dominio es amplio y con variaciones imprevistas.
+        \item Se necesita manejar entradas en lenguaje natural.
+        \item La cobertura es más importante que la precisión exacta.
+        \item Se dispone de hardware adecuado y bajos requisitos de latencia.
+    \end{itemize}
+
+    \item \textbf{Enfoque híbrido (implementado en este proyecto):}
+    \begin{itemize}
+        \item CommonKADS proporciona un \textit{baseline} determinista y explicable.
+        \item El LLM complementa con cobertura y flexibilidad para casos no modelados.
+        \item La comparación lado a lado permite al usuario evaluar la confianza de cada resultado.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Lecciones Aprendidas}
+
+La implementación conjunta de ambos enfoques ha revelado varias lecciones significativas:
+
+\begin{enumerate}
+    \item \textbf{El \textit{fallback} automático es esencial:} En entornos reales, Ollama puede no estar disponible o tardar excesivamente. El servicio Mock garantiza que la aplicación siempre produzca resultados.
+
+    \item \textbf{La ingeniería de prompts es determinante:} Variaciones mínimas en el prompt producen diferencias significativas en la calidad y formato de la respuesta del LLM.
+
+    \item \textbf{El contexto documental mejora la precisión:} La integración de PDFs técnicos como contexto adicional incrementa notablemente la relevancia de los diagnósticos LLM.
+
+    \item \textbf{La arquitectura MVC facilita la extensibilidad:} La separación clara entre modelo, vista y controlador permite añadir nuevos motores de inferencia sin modificar la interfaz. La ventana unificada con \texttt{QStackedWidget} y navegación por barra lateral mantiene el estado de todas las vistas de forma persistente, evitando la pérdida de datos al navegar.
+
+    \item \textbf{Los hilos Qt son imprescindibles:} Sin operaciones asíncronas, la interfaz se bloquearía durante la inferencia LLM, degradando la experiencia del usuario.
+
+    \item \textbf{El parsing de confianza desde el LLM mejora la transparencia:} Al extraer la confianza directamente de la respuesta del modelo (en lugar de valores predefinidos), el sistema refleja mejor la incertidumbre real del diagnóstico.
+\end{enumerate}

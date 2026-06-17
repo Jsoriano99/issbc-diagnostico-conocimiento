@@ -1,0 +1,69 @@
+\section{Conclusiones y Trabajo Futuro}\label{sec:conclusiones}
+
+\subsection{Conclusiones}
+
+El desarrollo del Sistema de Diagnóstico Informático Basado en Conocimiento ha permitido materializar una comparación directa y práctica entre dos aproximaciones fundamentalmente distintas al razonamiento experto: la Ingeniería del Conocimiento Clásica (CommonKADS) y los Modelos de Lenguaje de Gran Escala (LLM). Las conclusiones principales son:
+
+\begin{enumerate}
+    \item \textbf{Complementariedad sobre competencia:} Ambos enfoques no son mutuamente excluyentes sino complementarios. CommonKADS ofrece determinismo y explicabilidad, mientras que el LLM aporta flexibilidad y cobertura. El sistema híbrido implementado demuestra que la combinación de ambos produce resultados superiores a cualquiera de ellos por separado.
+
+    \item \textbf{La ingeniería del conocimiento clásica mantiene su relevancia:} En dominios donde la precisión, la reproducibilidad y la trazabilidad del razonamiento son críticas (como ciberseguridad), las reglas de producción siguen siendo la opción preferible. El motor CommonKADS implementado demuestra que un conjunto bien diseñado de reglas produce diagnósticos fiables y auditables.
+
+    \item \textbf{Los LLMs ofrecen ventajas significativas en cobertura:} Para combinaciones de síntomas no previstas en las reglas, el LLM genera hipótesis razonables donde CommonKADS no produce resultados. Esta capacidad de generalización es especialmente valiosa en dominios amplios como el diagnóstico informático.
+
+    \item \textbf{Contexto documental y fuentes web:} La integración de PDFs y fuentes web como contexto adicional en los prompts del LLM demostró ser un mecanismo eficaz para mejorar la precisión diagnóstica, reduciendo las alucinaciones y especializando las respuestas del modelo.
+
+    \item \textbf{La arquitectura MVC escala adecuadamente:} La separación de responsabilidades entre modelo, vista y controlador facilitó la integración de múltiples fuentes de inferencia (CommonKADS + LLM) sin acoplamiento excesivo. La ventana unificada con \texttt{QStackedWidget} y barra lateral de navegación garantizó una experiencia de usuario fluida y persistente. Los hilos Qt permitieron mantener una interfaz reactiva durante operaciones de inferencia prolongadas.
+
+    \item \textbf{El \textit{fallback} es una práctica necesaria, no un parche:} La degradación automática de Ollama a Mock no es una solución temporal sino un patrón de diseño robusto que garantiza disponibilidad continua del servicio.
+
+    \item \textbf{La especialización por modelo de conocimiento mejora la relevancia:} La posibilidad de seleccionar el modelo de conocimiento (General, Hardware, Software, Redes) permite dirigir el razonamiento del LLM hacia el área del problema, obteniendo diagnósticos más pertinentes.
+
+    \item \textbf{El parsing de confianza desde el LLM aumenta la transparencia:} Extraer la confianza directamente de la respuesta del modelo (en lugar de valores predefinidos) refleja mejor la incertidumbre real y permite comparaciones más justas con CommonKADS.
+\end{enumerate}
+
+\subsection{Resumen de Conocimientos Adquiridos}
+
+La realización de este trabajo fin de curso ha permitido consolidar tanto conocimientos teóricos como habilidades prácticas adquiridas tanto en la asignatura de ISSBC como en el desarrollo del propio proyecto:
+
+\begin{enumerate}
+    \item \textbf{Ingeniería del Conocimiento:} Comprensión profunda de la metodología CommonKADS, incluyendo la modelización del conocimiento mediante reglas de producción, el diseño de árboles de inferencia con encadenamiento hacia atrás, y la estructuración de bases de conocimiento por categorías de dominio.
+
+    \item \textbf{Integración de Sistemas de IA:} Experiencia práctica en la integración de modelos de lenguaje de gran escala (Ollama) con sistemas tradicionales basados en conocimiento, implementando patrones de degradación elegante (fallback automático) y combinación de resultados (híbrido CommonKADS+LLM).
+
+    \item \textbf{Ingeniería de Prompts:} Diseño y refinamiento de prompts estructurados para evaluación de hipótesis y diagnóstico completo, incluyendo especialización por modelo de conocimiento y manejo de respuestas de rechazo del LLM.
+
+    \item \textbf{Arquitectura Software:} Aplicación del patrón MVC en un contexto real, con gestión de hilos Qt para operaciones no bloqueantes, sistema de señales y slots para comunicación asíncrona entre componentes, y diseño de ventana unificada con navegación por barra lateral.
+
+    \item \textbf{Desarrollo de Interfaces de Usuario:} Implementación de una interfaz PyQt6 profesional con manejo de estado, persistencia de datos y experiencia de usuario fluida.
+
+    \item \textbf{Procesamiento de Documentación Técnica:} Integración de fuentes documentales (PDF) y web como contexto adicional para el LLM, mejorando la calidad diagnóstica.
+
+    \item \textbf{Metodología Científica:} Diseño y ejecución de experimentos comparativos entre paradigmas, análisis cuantitativo de resultados, y formulación de conclusiones basadas en evidencia.
+\end{enumerate}
+
+\subsection{Trabajo Futuro}
+
+Las siguientes líneas de trabajo se identifican como extensión natural del proyecto:
+
+\begin{itemize}
+    \item \textbf{Ampliación de la base de conocimiento CommonKADS:} Incrementar el número de reglas de producción y de síntomas para cubrir más escenarios de diagnóstico, incluyendo categorías como fallos de red, problemas de GPU avanzados y ataques de ciberseguridad específicos. Mejorar el emparejamiento flexible de síntomas para soportar más variaciones terminológicas.
+
+    \item \textbf{Integración con más modelos LLM:} Soportar modelos adicionales más allá de \texttt{gemma3} (como \texttt{deepseek-r1}, \texttt{cogito}, y modelos de OpenAI mediante API), permitiendo comparar la calidad diagnóstica entre diferentes modelos.
+
+    \item \textbf{Evaluación cuantitativa sistemática:} Diseñar un \textit{benchmark} con un conjunto estandarizado de casos de prueba y métricas objetivas (precisión, exhaustividad, tiempo de respuesta) para evaluar cuantitativamente ambos enfoques.
+
+    \item \textbf{Interfaz web:} Migrar la interfaz de PyQt6 a una aplicación web (por ejemplo, con Flask/FastAPI + React) para facilitar el acceso remoto y la despliegue en entornos cloud.
+
+    \item \textbf{Aprendizaje continuo:} Implementar un mecanismo de retroalimentación donde los diagnósticos confirmados por el usuario alimenten la base de conocimiento CommonKADS, generando nuevas reglas de producción automáticamente.
+
+    \item \textbf{Explicabilidad mejorada para LLM:} Implementar técnicas de \textit{chain-of-thought prompting} y extracción de razonamiento intermedio para mejorar la explicabilidad de los diagnósticos LLM.
+
+    \item \textbf{Integración de fuentes web en tiempo real:} Ampliar la funcionalidad de fuentes web para incluir búsqueda y consulta automatizada de bases de conocimiento técnico en línea, enriqueciendo el contexto del LLM de forma dinámica.
+
+    \item \textbf{Exportación de informes:} Permitir la generación de informes de diagnóstico en formato PDF con los resultados de ambos enfoques, las justificaciones y las recomendaciones.
+\end{itemize}
+
+\subsection{Reflexión Final}
+
+Este proyecto demuestra que la evolución de los sistemas basados en conocimiento no implica la obsolescencia de las aproximaciones clásicas, sino su integración con las nuevas técnicas de IA. CommonKADS proporciona el andamiaje formal y determinista, mientras que los LLMs ofrecen la flexibilidad y cobertura que los sistemas tradicionales no alcanzan. La verdadera contribución de este trabajo es haber demostrado, de forma práctica y comparativa, que el futuro de los sistemas de diagnóstico informático reside en la hibridación inteligente de ambos paradigmas.

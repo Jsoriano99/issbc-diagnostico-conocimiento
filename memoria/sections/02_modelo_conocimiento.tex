@@ -1,0 +1,161 @@
+\section{Modelo de Conocimiento}\label{sec:modelo-conocimiento}
+
+La metodología \textbf{CommonKADS} (\textit{Common Knowledge-based Approach to Diagnostic Systems}) proporciona un marco estructurado para el desarrollo de sistemas basados en conocimiento. En este proyecto, se ha utilizado para modelar explícitamente el conocimiento experto en diagnóstico de averías informáticas, representándolo mediante reglas de producción y un motor de inferencia con encadenamiento hacia atrás (\textit{backward chaining}).
+
+\subsection{Arquitectura del Motor de Reglas}
+
+El motor de reglas CommonKADS se implementa en la clase \texttt{CommonKADSRuleEngine}, que consta de los siguientes componentes principales:
+
+\begin{itemize}
+    \item \textbf{Base de Conocimiento (\texttt{KnowledgeBase}):} Almacena reglas, hipótesis y síntomas con soporte para versionado y organización por categorías.
+    \item \textbf{Reglas Diagnósticas (\texttt{DiagnosticRule}):} Representan conocimiento experto como pares condición--conclusión con niveles de confianza y prioridad. Incluyen emparejamiento flexible de síntomas por substrings.
+    \item \textbf{Hipótesis Diagnósticas (\texttt{DiagnosticHypothesis}):} Representan posibles causas raíz con niveles de confianza y síntomas asociados.
+    \item \textbf{Síntomas Diagnósticos (\texttt{DiagnosticSymptom}):} Observables del sistema con severidad y categoría.
+\end{itemize}
+
+\subsection{Reglas de Producción}
+
+Las reglas de producción constituyen el núcleo del conocimiento experto modelado. Cada regla (\texttt{DiagnosticRule}) contiene:
+
+\begin{itemize}
+    \item \textbf{Condición:} Un diccionario de síntomas requeridos con valores booleanos que indican presencia/ausencia. Las condiciones se comparan mediante emparejamiento flexible de substrings (ver Sección~\ref{sec:substring-matching}).
+    \item \textbf{Conclusión:} Un diccionario con el diagnóstico inferido y el nivel de confianza.
+    \item \textbf{Prioridad:} Nivel de criticidad (\texttt{CRITICAL}, \texttt{HIGH}, \texttt{MEDIUM}, \texttt{LOW}).
+    \item \textbf{Estado:} \texttt{ACTIVE}, \texttt{INACTIVE}, \texttt{DEPRECATED}, o \texttt{EXPERIMENTAL}.
+\end{itemize}
+
+El siguiente listado muestra ejemplos de reglas de producción definidas en el sistema:
+
+\begin{lstlisting}[caption={Ejemplos de reglas de producción CommonKADS}, label={lst:rule-example}]
+DiagnosticRule(
+    id="rule-malware-001",
+    name="Deteccion de Malware",
+    condition={"Pantalla azul (BSOD)": True,
+               "Lentitud general": True},
+    conclusion={"diagnosis": "Posible infeccion por malware",
+                "confidence": 0.85},
+    priority=RulePriority.HIGH,
+    confidence=0.85
+)
+
+DiagnosticRule(
+    id="rule-hardware-004",
+    name="Fallo de Hardware",
+    condition={"No enciende": True,
+               "Sonido de pitido al iniciar": True},
+    conclusion={"diagnosis": "Fallo de hardware",
+                "confidence": 0.90},
+    priority=RulePriority.CRITICAL,
+    confidence=0.90
+)
+
+DiagnosticRule(
+    id="rule-overheat-005",
+    name="Sobrecalentamiento",
+    condition={"Sobrecalentamiento": True,
+               "Reinicio inesperado": True},
+    conclusion={"diagnosis": "Sobrecalentamiento del sistema",
+                "confidence": 0.88},
+    priority=RulePriority.HIGH,
+    confidence=0.88
+)
+\end{lstlisting}
+
+\subsection{Emparejamiento Flexible de Síntomas por Substrings}\label{sec:substring-matching}
+
+Un aspecto crucial del motor de inferencia es el mecanismo de emparejamiento de síntomas. Las condiciones de las reglas especifican nombres de síntomas que deben coincidir con los seleccionados por el usuario. Sin embargo, los nombres exactos pueden variar (p.ej., ``Pantalla azul'' vs.\ ``Pantalla azul (BSOD)''), por lo que se implementa un emparejamiento flexible basado en substrings:
+
+\begin{lstlisting}[caption={Emparejamiento flexible de síntomas en DiagnosticRule}, label={lst:substring-matching}]
+@staticmethod
+def _matches_symptom(condition_symptom: str,
+                     symptoms: List[str]) -> bool:
+    """Check if a condition symptom matches any symptom.
+    
+    Uses flexible matching to handle naming variations:
+    1. Exact match (fast path)
+    2. Substring containment -- e.g. "Pantalla azul"
+       matches "Pantalla azul (BSOD)" and vice versa.
+    
+    Minimum length guard (5 chars) prevents short tokens
+    like "Sin" from spuriously matching
+    "Sin conexion a internet".
+    """
+    if condition_symptom in symptoms:
+        return True
+    for symptom in symptoms:
+        if (len(condition_symptom) >= 5 and
+            len(symptom) >= 5):
+            if (condition_symptom in symptom or
+                symptom in condition_symptom):
+                return True
+    return False
+\end{lstlisting}
+
+Este mecanismo permite que la regla \texttt{rule-malware-001}, cuya condición requiere \texttt{"Pantalla azul (BSOD)"}, se active correctamente tanto si el usuario selecciona ``Pantalla azul (BSOD)'' como si un futuro síntoma con nombre más corto coincidiera por substring. La guarda de longitud mínima (5 caracteres) evita coincidencias espurias, como que ``Sin'' (3 caracteres) coincida con ``Sin conexión a internet''.
+
+\subsection{Base de Conocimiento por Categorías}
+
+Los síntomas se organizan en tres categorías principales que corresponden al dominio de diagnóstico:
+
+\begin{table}[H]
+\centering
+\caption{Categorías de síntomas en la base de conocimiento}
+\label{tab:symptom-categories}
+\begin{tabularx}{\textwidth}{lXl}
+\toprule
+\textbf{Categoría} & \textbf{Síntomas incluidos} & \textbf{Severidad} \\
+\midrule
+\texttt{hardware} & No enciende, Pantalla negra, Sobrecalentamiento, Sonido de pitido, Ruido extraño, Disco duro no detectado, USB no funciona & 2--5 \\
+\texttt{software} & Pantalla azul (BSOD), Reinicio inesperado, Lentitud general, Error al iniciar aplicaciones & 2--4 \\
+\texttt{network} & Sin conexión a internet & 2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Estas categorías se corresponden con los modelos de conocimiento que el usuario puede seleccionar en la interfaz (General, Hardware, Software, Redes), lo que permite especializar tanto el razonamiento de CommonKADS como los prompts del LLM según el dominio.
+
+\subsection{Proceso de Inferencia}
+
+El motor de inferencia implementa un proceso de diagnóstico que sigue estos pasos:
+
+\begin{enumerate}
+    \item \textbf{Entrada:} El usuario selecciona un conjunto de síntomas observables.
+    \item \textbf{Evaluación de condiciones:} Cada regla activa se evalúa comprobando si sus condiciones coinciden con los síntomas proporcionados, utilizando emparejamiento flexible de substrings para tolerar variaciones en los nombres.
+    \item \textbf{Aplicación de conclusiones:} Las reglas cuyas condiciones se satisfacen aplican sus conclusiones al contexto de diagnóstico.
+    \item \textbf{Cruce con hipótesis:} Se verifica qué hipótesis tienen síntomas coincidentes con los observados.
+    \item \textbf{Cálculo de confianza:} La confianza global se calcula como la media de las confianzas de las hipótesis inferidas.
+    \item \textbf{Generación de recomendaciones:} Las hipótesis con confianza igual o superior al umbral (0.7) generan recomendaciones de investigación.
+\end{enumerate}
+
+La Figura~\ref{fig:inferencia} muestra el flujo del proceso de inferencia.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.85\textwidth}{\centering\vspace{2cm}\textit{Placeholder: Diagrama del flujo de inferencia CommonKADS}\\[0.5cm] \small Síntomas $\rightarrow$ Evaluación de reglas (con substring matching) $\rightarrow$ Hipótesis inferidas $\rightarrow$ Diagnóstico\vspace{2cm}}}
+\caption{Flujo del proceso de inferencia CommonKADS}\label{fig:inferencia}
+\end{figure}
+
+\subsection{Visualización de Resultados CommonKADS}
+
+Los resultados del motor de reglas CommonKADS se muestran en una sección dedicada dentro de la vista \texttt{HypothesisView}, organizada en un \texttt{QSplitter} vertical que permite redimensionar las secciones de resultados LLM y CommonKADS:
+
+\begin{itemize}
+    \item \textbf{Tabla de hipótesis CommonKADS:} Muestra nombre, confianza (porcentaje) y prioridad con colores (crítico en rojo, alto en verde, medio en amarillo).
+    \item \textbf{Reglas aplicadas:} Lista de reglas que se activaron durante la inferencia, con sus niveles de confianza.
+    \item \textbf{Explicación:} Texto descriptivo del razonamiento del motor (p.ej., ``Se aplicaron 2 reglas diagnósticas. Se inferaron 3 hipótesis. Confianza general: 84.0\%'').
+    \item \textbf{Recomendaciones:} Lista de acciones sugeridas basadas en las hipótesis de alta confianza.
+    \item \textbf{Confianza general:} Etiqueta con indicador de color (verde $\geq$ 80\%, amarillo $\geq$ 50\%, rojo < 50\%).
+\end{itemize}
+
+Esta visualización dual permite la comparación directa lado a lado de los resultados LLM (sección superior) y CommonKADS (sección inferior) dentro de una misma página.
+
+\subsection{Ejemplo de Diagnóstico CommonKADS}
+
+Para un conjunto de síntomas como \verb|["Pantalla azul (BSOD)", "Lentitud general"]|, el motor de reglas ejecutaría:
+
+\begin{enumerate}
+    \item La regla \texttt{rule-malware-001} (``Detección de Malware'') se activa porque ambos síntomas están presentes en su condición (el emparejamiento por substrings verifica la coincidencia exacta en este caso).
+    \item La conclusión de la regla se aplica: diagnóstico = ``Posible infección por malware'' con confianza 0.85.
+    \item Se cruza con las hipótesis disponibles, encontrando coincidencias en las hipótesis \texttt{hyp-ransomware-001} (``Ataque de Ransomware'', confianza 0.9) y \texttt{hyp-compromise-003} (``Compromiso del Sistema'', confianza 0.8), ya que ambas incluyen síntomas que coinciden con los observados.
+    \item El resultado final incluye las reglas aplicadas, hipótesis inferidas, explicación, recomendaciones y confianza general (0.85 en este caso, la media de las confianzas de las hipótesis inferidas).
+\end{enumerate}

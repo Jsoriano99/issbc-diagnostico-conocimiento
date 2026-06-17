@@ -1,0 +1,255 @@
+# Unified Diagnosis System Dependencies
+
+Core dependencies for the unified diagnosis system combining CommonKADS and LLM approaches.
+
+## Required Packages
+
+### Core Framework
+- PyQt6>=6.6.0  # GUI framework for professional interface
+
+### Data and Serialization
+- dataclasses (built-in)  # Data class support
+- typing (built-in)  # Type hints
+
+### Development and Testing
+- pytest>=7.0.0  # Testing framework
+- pytest-cov>=3.0.0  # Test coverage
+
+### Documentation
+- markdown (built-in)  # Markdown support
+
+## Optional Dependencies
+
+### Development Tools
+- black>=22.0.0  # Code formatter
+- flake8>=4.0.0  # Linter
+- mypy>=0.910  # Type checker
+
+### Documentation
+- mkdocs>=1.5.0  # Documentation generator
+- mkdocs-material>=8.5.0  # Documentation theme
+
+## Installation
+
+```bash
+# Install core dependencies
+pip install PyQt6 pytest pytest-cov
+
+# Install development dependencies (optional)
+pip install black flake8 mypy mkdocs mkdocs-material
+```
+
+## Project Structure
+
+The unified diagnosis system consists of the following main components:
+
+### Core Components
+- `commonkads/` - CommonKADS rule engine and knowledge base
+- `controller/` - Main application controller
+- `model/` - Data models and business logic
+- `view/` - User interface components
+- `llm_service/` - Mock LLM service
+
+### Configuration Files
+- `pyproject.toml` - Project configuration (future)
+- `requirements.txt` - Dependencies
+- `README.md` - Project documentation
+- `LICENSE` - License information
+
+## Development Setup
+
+### Python Environment
+```bash
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment
+# Windows:
+venv\Scripts\activate
+# macOS/Linux:
+.source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+### Running Tests
+```bash
+# Run unit tests
+pytest
+
+# Run integration tests
+pytest integration/
+
+# Run tests with coverage
+pytest --cov=.
+
+# Run tests with verbose output
+pytest -v
+```
+
+### Code Quality
+```bash
+# Format code
+black .
+
+# Lint code
+flake8 .
+
+# Type check
+mypy .
+```
+
+## Usage
+
+### Basic Usage
+```python
+from unified_diagnosis_system import UnifiedDiagnosisController
+
+# Create controller
+controller = UnifiedDiagnosisController()
+
+# Request diagnosis
+controller.request_diagnosis(["no_enciende", "pantalla_azul"])
+
+# Get model state
+state = controller.get_model_state()
+```
+
+### GUI Usage
+```python
+from PyQt6.QtWidgets import QApplication
+
+app = QApplication([])
+controller = UnifiedDiagnosisController()
+controller.show()
+app.exec()
+```
+
+## Testing
+
+### Unit Tests
+- Test CommonKADS rule engine
+- Test diagnosis logic
+- Test model components
+- Test controller functionality
+
+### Integration Tests
+- Test component integration
+- Test end-to-end workflows
+- Test performance requirements
+- Test error handling
+
+### User Acceptance Tests
+- Test real-world scenarios
+- Test domain-specific functionality
+- Test user experience
+- Test accessibility
+
+## Deployment
+
+### Production Deployment
+```bash
+# Install application
+pip install -r requirements.txt
+
+# Run application
+python main.py
+```
+
+### Development Deployment
+```bash
+# Install development dependencies
+pip install -r requirements.txt[dev]
+
+# Run tests
+pytest
+
+# Run application in development mode
+python main.py --debug
+```
+
+## Configuration
+
+### Environment Variables
+- `PYTHONPATH` - Python module search path
+- `QT_QPA_PLATFORM` - Qt platform plugin
+- `LOG_LEVEL` - Logging level
+
+### Configuration Files
+- `config.json` - Application configuration
+- `.env` - Environment variables
+- `.gitignore` - Git ignore file
+
+## Security
+
+### Authentication
+- User authentication
+- Role-based access control
+- Session management
+
+### Data Protection
+- Data encryption
+- Secure communication
+- Access control
+
+### Compliance
+- GDPR compliance
+- Data privacy
+- Security standards
+
+## Performance
+
+### Requirements
+- Response time: < 2 seconds
+- Throughput: > 100 diagnoses/second
+- Memory usage: < 512 MB
+- CPU usage: < 50%
+
+### Optimization
+- Thread-based processing
+- Caching strategies
+- Resource pooling
+- Efficient algorithms
+
+## Future Enhancements
+
+### Planned Features
+- Additional diagnostic domains
+- Advanced AI models
+- Mobile integration
+- Cloud deployment
+
+### Roadmap
+- Q1 2024: Core functionality
+- Q2 2024: Advanced features
+- Q3 2024: Performance optimization
+- Q4 2024: Production deployment
+
+## Contributing
+
+### Contribution Guidelines
+1. Fork the repository
+2. Create a feature branch
+3. Implement your changes
+4. Add tests
+5. Submit a pull request
+
+### Code Quality Standards
+- Follow PEP 8 style guide
+- Write comprehensive tests
+- Document code thoroughly
+- Use type hints
+- Follow SOLID principles
+
+## Acknowledgments
+
+This project is based on:
+- CommonKADS methodology for expert systems
+- PyQt6 for professional GUI development
+- Mock LLM service for AI integration
+- Cybersecurity and PC troubleshooting domains
+
+## License
+
+This project is licensed under the MIT License. See LICENSE file for details.
