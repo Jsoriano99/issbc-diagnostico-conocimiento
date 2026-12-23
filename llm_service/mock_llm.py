@@ -23,9 +23,12 @@ class MockLLMService:
     Mock LLM service that simulates ChatGPT diagnostic capabilities.
     
     Provides structured diagnostic responses based on symptoms and context,
-    combining rule-based knowledge with neural network-style reasoning.
+    read from fixed tables. No language model is involved.
     """
     
+    # The answers of this service are always simulated
+    used_fallback = True
+
     def __init__(self):
         # Symptom-hypothesis mappings for cybersecurity domain
         self.cybersecurity_symptom_hypotheses = {
@@ -54,7 +57,7 @@ class MockLLMService:
                 ("Cable de red dañado", 0.70),
             ],
             "Lentitud general": [
-                ("Poco memoria RAM disponible", 0.80),
+                ("Poca memoria RAM disponible", 0.80),
                 ("Disco duro lleno o fragmentado", 0.70),
                 ("Malware/virus presente", 0.75),
                 ("Procesos innecesarios en background", 0.65),
@@ -68,8 +71,8 @@ class MockLLMService:
             "Sobrecalentamiento": [
                 ("Pasta térmica seca", 0.85),
                 ("Ventilador averiado", 0.80),
-                ("Dust accumulation", 0.75),
-                ("Cañones de aire obstruidos", 0.70),
+                ("Acumulación de polvo", 0.75),
+                ("Rejillas de ventilación obstruidas", 0.70),
             ],
             "Error al iniciar aplicaciones": [
                 ("Librerías dinámicas faltantes", 0.70),
@@ -98,7 +101,7 @@ class MockLLMService:
             "USB no funciona": [
                 ("Driver USB deshabilitado", 0.70),
                 ("Puerto USB físico dañado", 0.65),
-                ("Sobre carga de energía", 0.50),
+                ("Sobrecarga de energía", 0.50),
                 ("Conflicto de IRQ", 0.45),
             ],
         }

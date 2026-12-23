@@ -1,19 +1,11 @@
 """
 CommonKADS Rule Engine for Unified Diagnosis System
 
-This module implements the CommonKADS (Common Knowledge-based Approach to
-Diagnostic Systems) rule engine for cybersecurity incident diagnosis.
+Rule-based diagnosis of PC faults and security incidents, with the knowledge
+base organised following CommonKADS.
 
-The CommonKADS methodology provides a structured approach to expert system
-knowledge representation and inference, combining rule-based reasoning with
-structured knowledge organization.
-
-Key Features:
-- Backward chaining inference engine
-- Structured knowledge base
-- Rule management and versioning
-- Cybersecurity domain expertise
-- Integration with LLM hybrid approach
+Inference is a single forward pass: every active rule whose symptoms are all
+present contributes its conclusion as a hypothesis, sorted by confidence.
 """
 
 from dataclasses import dataclass, field
@@ -47,21 +39,6 @@ class DiagnosticSymptom:
     description: str
     severity: int = 1
     category: str = "general"
-    
-    def __post_init__(self):
-        if not self.id:
-            self.id = str(uuid.uuid4())
-
-
-@dataclass
-class DiagnosticHypothesis:
-    """Represents a diagnostic hypothesis or possible cause"""
-    id: str
-    name: str
-    description: str
-    confidence: float = 0.0
-    priority: RulePriority = RulePriority.MEDIUM
-    symptoms: List[str] = field(default_factory=list)
     
     def __post_init__(self):
         if not self.id:
@@ -121,34 +98,23 @@ class DiagnosticRule:
                     return False
         return True
     
-    def apply_conclusion(self, context: Dict[str, Any]) -> Dict[str, Any]:
-        """Apply the rule conclusion to the context"""
-        result = context.copy()
-        for key, value in self.conclusion.items():
-            result[key] = value
-        return result
 
 
 class KnowledgeBase:
     """
     Knowledge base for CommonKADS rule engine.
     
-    Manages rules, hypotheses, and symptoms with versioning and organization.
+    Stores the rules and the symptoms they refer to.
     """
     
     def __init__(self):
         self.rules: Dict[str, DiagnosticRule] = {}
-        self.hypotheses: Dict[str, DiagnosticHypothesis] = {}
         self.symptoms: Dict[str, DiagnosticSymptom] = {}
         self.domain_categories: List[str] = []
     
     def add_rule(self, rule: DiagnosticRule):
         """Add a rule to the knowledge base"""
         self.rules[rule.id] = rule
-    
-    def add_hypothesis(self, hypothesis: DiagnosticHypothesis):
-        """Add a hypothesis to the knowledge base"""
-        self.hypotheses[hypothesis.id] = hypothesis
     
     def add_symptom(self, symptom: DiagnosticSymptom):
         """Add a symptom to the knowledge base"""
@@ -160,48 +126,33 @@ class KnowledgeBase:
         """Get all active rules"""
         return [r for r in self.rules.values() if r.status == RuleStatus.ACTIVE]
     
-    def get_rules_by_category(self, category: str) -> List[DiagnosticRule]:
-        """Get rules by category"""
-        return [rule for rule in self.rules.values() if rule.condition.get("category") == category]
-    
-    def get_hypotheses_by_priority(self, priority: RulePriority) -> List[DiagnosticHypothesis]:
-        """Get hypotheses by priority"""
-        return [h for h in self.hypotheses.values() if h.priority == priority]
 
 
 class CommonKADSRuleEngine:
     """
-    CommonKADS Rule Engine for cybersecurity incident diagnosis.
-    
-    Implements backward chaining inference with structured knowledge base.
-    Supports rule management, versioning, and integration with LLM hybrid approach.
+    CommonKADS rule engine for PC faults and security incidents.
     """
     
     def __init__(self):
         self.knowledge_base = KnowledgeBase()
         self.rules: List[DiagnosticRule] = []
-        self.hypotheses: List[DiagnosticHypothesis] = []
         self.symptoms: List[DiagnosticSymptom] = []
         self.inference_log: List[Dict[str, Any]] = []
-        self.confidence_threshold = 0.7
         self._load_default_knowledge()
     
     def _load_default_knowledge(self):
-        """Load default cybersecurity knowledge"""
-        self.rules = _get_cybersecurity_rules()
-        self.hypotheses = _get_cybersecurity_hypotheses()
-        self.symptoms = _get_cybersecurity_symptoms()
+        """Load the default knowledge base"""
+        self.rules = _get_diagnostic_rules()
+        self.symptoms = _get_diagnostic_symptoms()
         
         for rule in self.rules:
             self.knowledge_base.add_rule(rule)
-        for hypothesis in self.hypotheses:
-            self.knowledge_base.add_hypothesis(hypothesis)
         for symptom in self.symptoms:
             self.knowledge_base.add_symptom(symptom)
     
     def diagnose(self, symptoms: List[str], context: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Perform diagnosis using CommonKADS backward chaining.
+        Diagnose by applying every rule whose symptoms are present.
         
         Args:
             symptoms: List of symptom names present
@@ -221,45 +172,39 @@ class CommonKADSRuleEngine:
             "timestamp": datetime.now().isoformat()
         }
         
-        # Backward chaining inference
-        for rule in self.knowledge_base.get_active_rules():
-            if rule.evaluate_condition(symptoms, context):
-                rule_result = rule.apply_conclusion(context)
-                diagnosis_result["applied_rules"].append({
-                    "rule_id": rule.id,
-                    "rule_name": rule.name,
-                    "confidence": rule.confidence
-                })
-                
-                # Check for matching hypotheses
-                for hypothesis in self.hypotheses:
-                    matching_symptoms = [s for s in hypothesis.symptoms if s in symptoms]
-                    if matching_symptoms:
-                        diagnosis_result["inferred_hypotheses"].append({
-                            "hypothesis_id": hypothesis.id,
-                            "hypothesis_name": hypothesis.name,
-                            "confidence": hypothesis.confidence,
-                            "priority": hypothesis.priority.value
-                        })
-        
-        # Calculate overall confidence
-        if diagnosis_result["inferred_hypotheses"]:
-            total_confidence = sum(h["confidence"] for h in diagnosis_result["inferred_hypotheses"])
-            diagnosis_result["confidence"] = total_confidence / len(diagnosis_result["inferred_hypotheses"])
-        
-        # Generate recommendations
-        high_confidence = [h for h in diagnosis_result["inferred_hypotheses"] if h["confidence"] >= self.confidence_threshold]
-        for hypothesis in high_confidence:
-            diagnosis_result["recommendations"].append(
-                f"Investigar {hypothesis['hypothesis_name']} (confianza: {hypothesis['confidence']*100:.1f}%)"
-            )
-        
+        matching = [
+            rule for rule in self.knowledge_base.get_active_rules()
+            if rule.evaluate_condition(symptoms, context)
+        ]
+        matching.sort(key=lambda rule: rule.confidence, reverse=True)
+
+        for rule in matching:
+            diagnosis_result["applied_rules"].append({
+                "rule_id": rule.id,
+                "rule_name": rule.name,
+                "confidence": rule.confidence
+            })
+            # Each hypothesis is the conclusion of the rule that fired
+            diagnosis_result["inferred_hypotheses"].append({
+                "hypothesis_id": rule.id,
+                "hypothesis_name": rule.conclusion["diagnosis"],
+                "confidence": rule.confidence,
+                "priority": rule.priority.value
+            })
+            for recommendation in rule.conclusion["recommendations"]:
+                if recommendation not in diagnosis_result["recommendations"]:
+                    diagnosis_result["recommendations"].append(recommendation)
+
+        # The overall confidence is that of the best hypothesis
+        if matching:
+            diagnosis_result["confidence"] = matching[0].confidence
+
         # Generate explanation
         if diagnosis_result["applied_rules"]:
             diagnosis_result["explanation"] = (
-                f"Se aplicaron {len(diagnosis_result['applied_rules'])} reglas diagnósticas. "
-                f"Se inferaron {len(diagnosis_result['inferred_hypotheses'])} hipótesis. "
-                f"Confianza general: {diagnosis_result['confidence']*100:.1f}%"
+                "Reglas cumplidas: " + "; ".join(
+                    f"{rule.name} ({rule.description.lower()})" for rule in matching
+                )
             )
         
         self.inference_log.append(diagnosis_result)
@@ -269,7 +214,6 @@ class CommonKADSRuleEngine:
         """Get summary of knowledge base"""
         return {
             "total_rules": len(self.rules),
-            "total_hypotheses": len(self.hypotheses),
             "total_symptoms": len(self.symptoms),
             "active_rules": len(self.knowledge_base.get_active_rules()),
             "domain_categories": list(set(s.category for s in self.symptoms)),
@@ -278,99 +222,139 @@ class CommonKADSRuleEngine:
 
 
 # ============================================================
-# Default cybersecurity knowledge
+# Base de conocimiento
+#
+# Las confianzas son estimaciones puestas a mano, no salen de datos.
 # ============================================================
 
-def _get_cybersecurity_rules() -> List[DiagnosticRule]:
-    """Get predefined cybersecurity diagnostic rules"""
-    rules = [
+def _get_diagnostic_rules() -> List[DiagnosticRule]:
+    """Get the predefined diagnostic rules"""
+    return [
         DiagnosticRule(
-            id="rule-malware-001",
-            name="Detección de Malware",
-            description="Detectar infección por malware basada en síntomas del sistema",
-            condition={"Pantalla azul (BSOD)": True, "Lentitud general": True},
-            conclusion={"diagnosis": "Posible infección por malware", "confidence": 0.85},
-            priority=RulePriority.HIGH,
-            status=RuleStatus.ACTIVE,
-            confidence=0.85
-        ),
-        DiagnosticRule(
-            id="rule-phishing-002",
-            name="Detección de Phishing",
-            description="Detectar ataque de phishing basado en mensajes sospechosos",
-            condition={"Sin conexión a internet": True, "Ruido extraño (ventiladores/disco)": False},
-            conclusion={"diagnosis": "Posible ataque de phishing", "confidence": 0.75},
-            priority=RulePriority.MEDIUM,
-            status=RuleStatus.ACTIVE,
-            confidence=0.75
-        ),
-        DiagnosticRule(
-            id="rule-network-003",
-            name="Detección de Ataque de Red",
-            description="Detectar ataque de red basado en problemas de conectividad",
-            condition={"Sin conexión a internet": True},
-            conclusion={"diagnosis": "Posible ataque de red", "confidence": 0.80},
-            priority=RulePriority.HIGH,
-            status=RuleStatus.ACTIVE,
-            confidence=0.80
-        ),
-        DiagnosticRule(
-            id="rule-hardware-004",
-            name="Fallo de Hardware",
-            description="Detectar fallo de hardware basado en síntomas físicos",
-            condition={"No enciende": True, "Sonido de pitido al iniciar": True},
-            conclusion={"diagnosis": "Fallo de hardware", "confidence": 0.90},
-            priority=RulePriority.CRITICAL,
-            status=RuleStatus.ACTIVE,
-            confidence=0.90
-        ),
-        DiagnosticRule(
-            id="rule-overheat-005",
-            name="Sobrecalentamiento",
-            description="Detectar sobrecalentamiento basado en temperatura y rendimiento",
+            id="rule-overheat-001",
+            name="Sobrecalentamiento con reinicios",
+            description="El equipo se apaga o reinicia para proteger sus componentes",
             condition={"Sobrecalentamiento": True, "Reinicio inesperado": True},
-            conclusion={"diagnosis": "Sobrecalentamiento del sistema", "confidence": 0.88},
+            conclusion={
+                "diagnosis": "Sobrecalentamiento del sistema",
+                "recommendations": ["Limpiar ventiladores y rejillas", "Renovar la pasta térmica"],
+            },
             priority=RulePriority.HIGH,
-            status=RuleStatus.ACTIVE,
-            confidence=0.88
+            confidence=0.90,
         ),
-    ]
-    return rules
-
-
-def _get_cybersecurity_hypotheses() -> List[DiagnosticHypothesis]:
-    """Get predefined cybersecurity diagnostic hypotheses"""
-    hypotheses = [
-        DiagnosticHypothesis(
-            id="hyp-ransomware-001",
-            name="Ataque de Ransomware",
-            description="Sistema cifrado por ransomware",
-            confidence=0.9,
+        DiagnosticRule(
+            id="rule-overheat-002",
+            name="Sobrecalentamiento con ruido",
+            description="El ruido apunta a la refrigeración",
+            condition={"Sobrecalentamiento": True, "Ruido extraño (ventiladores/disco)": True},
+            conclusion={
+                "diagnosis": "Ventilador averiado o sucio",
+                "recommendations": ["Limpiar o sustituir el ventilador"],
+            },
+            priority=RulePriority.HIGH,
+            confidence=0.85,
+        ),
+        DiagnosticRule(
+            id="rule-overheat-003",
+            name="Temperatura alta",
+            description="La temperatura alta por sí sola no aclara el origen",
+            condition={"Sobrecalentamiento": True},
+            conclusion={
+                "diagnosis": "Refrigeración insuficiente",
+                "recommendations": ["Comprobar la ventilación y la temperatura en la BIOS"],
+            },
+            priority=RulePriority.MEDIUM,
+            confidence=0.70,
+        ),
+        DiagnosticRule(
+            id="rule-post-004",
+            name="Pitidos al arrancar",
+            description="Los pitidos son el aviso de la placa cuando falla la comprobación inicial",
+            condition={"Sonido de pitido al iniciar": True},
+            conclusion={
+                "diagnosis": "Fallo de hardware detectado en el arranque",
+                "recommendations": ["Consultar el código de pitidos de la placa", "Volver a colocar los módulos de memoria RAM"],
+            },
+            priority=RulePriority.HIGH,
+            confidence=0.80,
+        ),
+        DiagnosticRule(
+            id="rule-power-005",
+            name="Sin arranque",
+            description="Lo primero es descartar la corriente y la fuente",
+            condition={"No enciende": True},
+            conclusion={
+                "diagnosis": "Fallo de alimentación eléctrica",
+                "recommendations": ["Comprobar el enchufe y el cable", "Probar con otra fuente de alimentación"],
+            },
             priority=RulePriority.CRITICAL,
-            symptoms=["No enciende", "Pantalla azul (BSOD)", "Reinicio inesperado"]
+            confidence=0.70,
         ),
-        DiagnosticHypothesis(
-            id="hyp-breach-002",
-            name="Brecha de Datos",
-            description="Acceso no autorizado a datos sensibles",
-            confidence=0.7,
+        DiagnosticRule(
+            id="rule-bsod-006",
+            name="Pantalla azul con reinicios",
+            description="Es la causa habitual de los errores críticos de Windows",
+            condition={"Pantalla azul (BSOD)": True, "Reinicio inesperado": True},
+            conclusion={
+                "diagnosis": "Fallo de memoria RAM o de un controlador",
+                "recommendations": ["Anotar el código de error", "Analizar la memoria RAM", "Actualizar los controladores"],
+            },
             priority=RulePriority.HIGH,
-            symptoms=["Sin conexión a internet", "Ruido extraño (ventiladores/disco)"]
+            confidence=0.75,
         ),
-        DiagnosticHypothesis(
-            id="hyp-compromise-003",
-            name="Compromiso del Sistema",
-            description="Control del sistema tomado por atacante",
-            confidence=0.8,
+        DiagnosticRule(
+            id="rule-malware-007",
+            name="Lentitud con errores en aplicaciones",
+            description="También puede deberse a un disco dañado, así que hay que confirmarlo",
+            condition={"Lentitud general": True, "Error al iniciar aplicaciones": True},
+            conclusion={
+                "diagnosis": "Posible infección por malware",
+                "recommendations": ["Hacer un análisis antivirus completo", "Revisar los programas de inicio"],
+            },
             priority=RulePriority.HIGH,
-            symptoms=["Sobrecalentamiento", "Error al iniciar aplicaciones", "Lentitud general"]
+            confidence=0.60,
+        ),
+        DiagnosticRule(
+            id="rule-network-008",
+            name="Sin conexión",
+            description="Router, cable o configuración del equipo",
+            condition={"Sin conexión a internet": True},
+            conclusion={
+                "diagnosis": "Problema de red local",
+                "recommendations": ["Reiniciar el router", "Probar con otro equipo en la misma red"],
+            },
+            priority=RulePriority.MEDIUM,
+            confidence=0.75,
+        ),
+        DiagnosticRule(
+            id="rule-disk-009",
+            name="Disco no detectado",
+            description="La BIOS no ve el disco",
+            condition={"Disco duro no detectado": True},
+            conclusion={
+                "diagnosis": "Disco duro desconectado o averiado",
+                "recommendations": ["Revisar los cables del disco", "Hacer copia de seguridad en cuanto vuelva a detectarse"],
+            },
+            priority=RulePriority.CRITICAL,
+            confidence=0.85,
+        ),
+        DiagnosticRule(
+            id="rule-video-010",
+            name="Sin imagen",
+            description="Puede ser el cable, el monitor o la tarjeta gráfica",
+            condition={"Pantalla negra": True},
+            conclusion={
+                "diagnosis": "Problema de vídeo o de monitor",
+                "recommendations": ["Revisar el cable del monitor", "Probar con otra pantalla"],
+            },
+            priority=RulePriority.MEDIUM,
+            confidence=0.65,
         ),
     ]
-    return hypotheses
 
 
-def _get_cybersecurity_symptoms() -> List[DiagnosticSymptom]:
-    """Get predefined cybersecurity diagnostic symptoms"""
+def _get_diagnostic_symptoms() -> List[DiagnosticSymptom]:
+    """Get the predefined diagnostic symptoms"""
     symptoms = [
         DiagnosticSymptom(id="sym-no-enciende", name="No enciende", description="El equipo no arranca", severity=5, category="hardware"),
         DiagnosticSymptom(id="sym-bsod", name="Pantalla azul (BSOD)", description="Pantalla azul de la muerte", severity=4, category="software"),
