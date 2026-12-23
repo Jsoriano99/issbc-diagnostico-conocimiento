@@ -50,6 +50,7 @@ class HypothesisView(QWidget):
         self.table.setAlternatingRowColors(True)
         llm_layout.addWidget(self.table)
         
+        self._llm_group = llm_group
         llm_group.setLayout(llm_layout)
         splitter.addWidget(llm_group)
         
@@ -136,11 +137,16 @@ class HypothesisView(QWidget):
         
         self.setLayout(layout)
     
-    def set_hypotheses(self, hypotheses: list):
+    def set_hypotheses(self, hypotheses: list, simulated: bool = False):
         """
-        Display the LLM hypotheses in the table.
+        Display the LLM hypotheses in the table. If they are simulated because
+        Ollama did not answer, the title says so.
         Expects a list of Hypothesis (dataclass) objects.
         """
+        self._llm_group.setTitle(
+            "Hipótesis simuladas (Ollama no disponible, sin IA)" if simulated
+            else "Hipótesis LLM (Inteligencia Artificial)"
+        )
         self.table.setRowCount(0)
         
         if not hypotheses:

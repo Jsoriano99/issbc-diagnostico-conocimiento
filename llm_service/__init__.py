@@ -63,11 +63,16 @@ def check_ollama_status() -> dict:
         available = service.check_availability()
         models = service.list_models() if available else []
 
+        # If the default model is not installed, use the first one that is
+        model = DEFAULT_MODEL
+        if models and not any(m.split(":")[0] == DEFAULT_MODEL for m in models):
+            model = models[0]
+
         return {
             "available": available,
             "models": models,
             "service_type": "ollama" if available else "mock",
-            "default_model": DEFAULT_MODEL,
+            "default_model": model,
         }
 
     except Exception as e:

@@ -468,9 +468,9 @@ class MainWindow(QMainWindow):
         self.symptoms_view.set_mode(mode)
         self.symptoms_view.set_knowledge_model(knowledge_model)
     
-    def update_hypothesis_view(self, hypotheses: list):
+    def update_hypothesis_view(self, hypotheses: list, simulated: bool = False):
         """Update the hypothesis view"""
-        self.hypothesis_view.set_hypotheses(hypotheses)
+        self.hypothesis_view.set_hypotheses(hypotheses, simulated)
     
     def update_commonkads_results(self, result: dict):
         """Update the CommonKADS results section in the hypothesis view"""

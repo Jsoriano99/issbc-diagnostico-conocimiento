@@ -94,6 +94,8 @@ class OllamaService:
         self._tags_url = f"{self._base_url}/api/tags"
         self._mock_fallback = MockLLMService()
         self._available: Optional[bool] = None
+        # True when the last answer came from the simulated service, not from the LLM
+        self.used_fallback = False
 
     # ── Availability & Model Management ──────────────────────────
 
@@ -198,6 +200,14 @@ class OllamaService:
             logger.error(f"Unexpected error during Ollama generation: {e}")
             return None
 
+    def _simulated_hypotheses(self, *args) -> List[Tuple[str, float]]:
+        self.used_fallback = True
+        return self._mock_fallback.evaluate_hypotheses(*args)
+
+    def _simulated_diagnosis(self, *args) -> Tuple[str, str, List[str], float]:
+        self.used_fallback = True
+        return self._mock_fallback.diagnose(*args)
+
     # ── Diagnostic Methods ───────────────────────────────────────
 
     def evaluate_hypotheses(
@@ -221,22 +231,23 @@ class OllamaService:
         Returns:
             List of (hypothesis_name, confidence) tuples, sorted by confidence.
         """
+        self.used_fallback = False
         if not self.check_availability():
             logger.info("Ollama unavailable — falling back to mock service for hypotheses")
-            return self._mock_fallback.evaluate_hypotheses(symptoms, pdf_context, mode, knowledge_model)
+            return self._simulated_hypotheses(symptoms, pdf_context, mode, knowledge_model)
 
         prompt = self._build_hypotheses_prompt(symptoms, pdf_context, mode, knowledge_model)
         raw_response = self._generate(prompt)
 
         if raw_response is None:
             logger.warning("Ollama generation failed — falling back to mock service")
-            return self._mock_fallback.evaluate_hypotheses(symptoms, pdf_context, mode, knowledge_model)
+            return self._simulated_hypotheses(symptoms, pdf_context, mode, knowledge_model)
 
         hypotheses = self._parse_hypotheses_response(raw_response)
 
         if not hypotheses:
             logger.warning("Could not parse Ollama response — falling back to mock service")
-            return self._mock_fallback.evaluate_hypotheses(symptoms, pdf_context, mode, knowledge_model)
+            return self._simulated_hypotheses(symptoms, pdf_context, mode, knowledge_model)
 
         return hypotheses
 
@@ -263,9 +274,10 @@ class OllamaService:
         Returns:
             Tuple of (diagnosis_name, justification, recommendations, confidence).
         """
+        self.used_fallback = False
         if not self.check_availability():
             logger.info("Ollama unavailable — falling back to mock service for diagnosis")
-            return self._mock_fallback.diagnose(symptoms, pdf_context, web_context, mode, knowledge_model)
+            return self._simulated_diagnosis(symptoms, pdf_context, web_context, mode, knowledge_model)
 
         max_attempts = 3
         for attempt in range(1, max_attempts + 1):
@@ -286,7 +298,7 @@ class OllamaService:
                 logger.warning(f"Ollama generation failed (attempt {attempt}/{max_attempts})")
                 if attempt == max_attempts:
                     logger.warning("All attempts failed — falling back to mock service")
-                    return self._mock_fallback.diagnose(symptoms, pdf_context, web_context, mode, knowledge_model)
+                    return self._simulated_diagnosis(symptoms, pdf_context, web_context, mode, knowledge_model)
                 continue
 
             diagnosis_result = self._parse_diagnosis_response(raw_response)
@@ -294,7 +306,7 @@ class OllamaService:
             if diagnosis_result is None:
                 logger.warning(f"Could not parse Ollama diagnosis (attempt {attempt}/{max_attempts})")
                 if attempt == max_attempts:
-                    return self._mock_fallback.diagnose(symptoms, pdf_context, web_context, mode, knowledge_model)
+                    return self._simulated_diagnosis(symptoms, pdf_context, web_context, mode, knowledge_model)
                 continue
 
             if self._is_llm_refusal(diagnosis_result[0]):
@@ -306,7 +318,7 @@ class OllamaService:
 
             return diagnosis_result
 
-        return self._mock_fallback.diagnose(symptoms, pdf_context, web_context, mode, knowledge_model)
+        return self._simulated_diagnosis(symptoms, pdf_context, web_context, mode, knowledge_model)
 
     # ── Prompt Engineering ───────────────────────────────────────
 
@@ -436,6 +448,13 @@ No agregues texto adicional fuera de este formato."""
     # ── Response Parsing ─────────────────────────────────────────
 
     @staticmethod
+    def _to_unit_scale(value: float) -> float:
+        """Convert percentages to 0-1 and clamp the result."""
+        if value > 1.0:
+            value /= 100.0
+        return max(0.0, min(1.0, value))
+
+    @staticmethod
     def _parse_hypotheses_response(raw_text: str) -> List[Tuple[str, float]]:
         """
         Parse Ollama's text response into structured hypotheses.
@@ -446,6 +465,7 @@ No agregues texto adicional fuera de este formato."""
         Falls back to heuristic parsing if the strict format isn't followed.
         """
         hypotheses: List[Tuple[str, float]] = []
+        raw_text = raw_text.replace("**", "")  # Markdown bold
 
         # Try strict format first
         pattern = re.compile(
@@ -455,9 +475,7 @@ No agregues texto adicional fuera de este formato."""
 
         for match in pattern.finditer(raw_text):
             name = match.group(1).strip()
-            confidence = float(match.group(2))
-            # Clamp confidence to [0, 1]
-            confidence = max(0.0, min(1.0, confidence))
+            confidence = OllamaService._to_unit_scale(float(match.group(2)))
             hypotheses.append((name, confidence))
 
         # If strict parsing didn't work, try heuristic approach
@@ -469,18 +487,14 @@ No agregues texto adicional fuera de este formato."""
                     continue
                 # Look for any pattern like "name - 0.85" or "name: 0.85"
                 heuristic = re.match(
-                    r"^(.+?)\s*[-:]\s*([0-9]*\.?[0-9]+)\s*$", line
+                    r"^(.+?)\s*[-:]\s*([0-9]*\.?[0-9]+)\s*%?\s*$", line
                 )
                 if heuristic:
                     name = heuristic.group(1).strip()
                     # Remove common prefixes/bullets
                     name = re.sub(r"^\d+[\.\)]\s*", "", name)
                     name = re.sub(r"^[-*]\s*", "", name)
-                    confidence = float(heuristic.group(2))
-                    confidence = max(0.0, min(1.0, confidence))
-                    # Skip if confidence > 1 (likely a percentage)
-                    if confidence > 1.0 and confidence <= 100.0:
-                        confidence = confidence / 100.0
+                    confidence = OllamaService._to_unit_scale(float(heuristic.group(2)))
                     hypotheses.append((name, confidence))
 
         # Sort by confidence (highest first)
@@ -553,6 +567,7 @@ No agregues texto adicional fuera de este formato."""
             Tuple of (diagnosis_name, justification, recommendations, confidence),
             or None if parsing fails.
         """
+        raw_text = raw_text.replace("**", "")  # Markdown bold
         diagnosis_name = ""
         justification = ""
         recommendations: List[str] = []
@@ -586,7 +601,7 @@ No agregues texto adicional fuera de este formato."""
             for line in rec_text.split("\n"):
                 line = line.strip()
                 # Clean bullet points
-                line = re.sub(r"^[-*\d]+\.\s*", "", line)
+                line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line)
                 if line:
                     recommendations.append(line)
 

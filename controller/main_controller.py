@@ -496,7 +496,7 @@ class UnifiedDiagnosisController(QObject):
             # Enable and navigate to hypothesis page
             self.view.enable_page("hypothesis")
             self.view.switch_to_page("hypothesis")
-            self.view.update_hypothesis_view(hypotheses)
+            self.view.update_hypothesis_view(hypotheses, simulated=self.llm_service.used_fallback)
         
         self.hypotheses_updated.emit(hypotheses)
         self.status_updated.emit(f"LLM: {len(hypotheses)} hipótesis evaluadas")
@@ -608,6 +608,12 @@ class UnifiedDiagnosisController(QObject):
         else:
             combined = self._combine_diagnoses(diagnosis, ck_diagnosis)
 
+        if self.llm_service.used_fallback:
+            justification = (
+                "[Simulación: Ollama no ha respondido, así que este texto no lo ha generado una IA]\n\n"
+                + justification
+            )
+
         self.model.final_diagnosis = combined
         self.model.justification = justification
 
@@ -630,13 +636,12 @@ class UnifiedDiagnosisController(QObject):
         self.diagnosis_updated.emit(combined)
         self.status_updated.emit(f"Diagnóstico completado: {combined.name}")
 
-    def _commonkads_to_diagnosis(self, result: dict) -> Diagnosis:
+    def _commonkads_to_diagnosis(self, result: dict) -> Optional[Diagnosis]:
         """Convert CommonKADS result dict to a Diagnosis dataclass."""
         inferred = result.get("inferred_hypotheses", [])
-        if inferred:
-            name = inferred[0].get("hypothesis_name", "Diagnóstico CommonKADS")
-        else:
-            name = "Diagnóstico CommonKADS"
+        if not inferred:
+            return None  # No rule fired: the engine has no opinion
+        name = inferred[0]["hypothesis_name"]
 
         confidence = result.get("confidence", 0.0)
         recommendations = result.get("recommendations", [])

@@ -1,137 +1,69 @@
-# Sistema de Diagnóstico Informático Basado en Conocimiento
+# Diagnóstico de averías con reglas y un LLM local
 
-> CommonKADS + LLM | Trabajo Fin de Curso — ISSBC (2025-2026)
+Aplicación de escritorio en Python que diagnostica averías de PC de dos formas a la vez y muestra los resultados juntos para compararlos:
 
-Sistema híbrido de diagnóstico informático que integra un motor de inferencia basado en reglas (CommonKADS) con Modelos de Lenguaje de Gran Escala (LLM) ejecutados localmente mediante Ollama, para el diagnóstico de averías de PC e incidentes de ciberseguridad.
+- **Un modelo de lenguaje (LLM) local**, ejecutado con [Ollama](https://ollama.com). Los síntomas no salen del equipo.
+- **Un motor de reglas**, con el conocimiento organizado según la metodología CommonKADS.
 
-**Autor:** Jorge Soriano Pijuán  
-**Profesor:** Antonio Calvo Cuenca  
-**Asignatura:** Ingeniería de Sistemas Software Basados en Conocimiento  
-**Universidad de Córdoba — Curso 2025-2026**
+![Vista de hipótesis sin Ollama: arriba, los resultados simulados; abajo, el motor de reglas](docs/hipotesis.png)
 
-## Arquitectura
+Es el trabajo final de la asignatura Ingeniería de Sistemas Software Basados en Conocimiento (Universidad de Córdoba, curso 2025-2026).
 
-El sistema sigue una arquitectura **MVC (Modelo-Vista-Controlador)** con ventana unificada y navegación por barra lateral:
+## Qué se puede comparar
 
-```
-┌─────────────────────────────────────────────────────┐
-│                   MainWindow                        │
-│  ┌──────────┐  ┌──────────────────────────────────┐ │
-│  │ Sidebar   │  │        QStackedWidget           │ │
-│  │           │  │  ┌──────┐ ┌──────┐ ┌──────────┐ │ │
-│  │ Síntomas  │  │  │Sínto-│ │PDFs  │ │Fuentes   │ │ │
-│  │ PDFs      │  │  │ mas  │ │      │ │  Web     │ │ │
-│  │ Fuentes   │  │  └──────┘ └──────┘ └──────────┘ │ │
-│  │ Hipótesis │  │  ┌──────────┐ ┌────────────────┐ │ │
-│  │ Diagnóstico│  │  │Hipótesis │ │  Diagnóstico  │ │ │
-│  │ Justifica.│  │  └──────────┘ └────────────────┘ │ │
-│  │ CommonKADS│  │  ┌──────────────────────────────┐│ │
-│  │           │  │  │     Justificación            ││ │
-│  └──────────┘  │  └──────────────────────────────┘│ │
-│                └──────────────────────────────────┘ │
-└─────────────────────────────────────────────────────┘
-```
+| | Motor de reglas | LLM local |
+|---|---|---|
+| Explicación | Muestra qué reglas se han cumplido | Redacta una justificación |
+| Repetible | Siempre da el mismo resultado | Puede variar entre ejecuciones |
+| Cobertura | Solo lo que recogen sus 10 reglas | Amplia, pero puede equivocarse |
 
-- **Modelo:** `DiagnosisModel` — estado de la aplicación (síntomas, diagnósticos, hipótesis, PDFs, fuentes web)
-- **Vista:** 6 páginas persistentes en `QStackedWidget` (síntomas, PDFs, fuentes web, hipótesis, diagnóstico, justificación)
-- **Controlador:** `UnifiedDiagnosisController` — orquesta CommonKADS + LLM, gestiona hilos Qt para operaciones no bloqueantes
+## Cómo funciona
 
-## Componentes Principales
+1. El usuario marca los síntomas y, si quiere, añade documentos PDF o resúmenes de páginas web como contexto.
+2. El motor aplica todas las reglas cuyos síntomas se cumplen y ordena sus conclusiones por confianza.
+3. La aplicación pide al LLM hipótesis y un diagnóstico con un formato fijo, y extrae de su respuesta la causa, la confianza y las recomendaciones.
+4. El diagnóstico final reúne ambos resultados.
 
-| Componente | Archivo | Descripción |
-|-----------|---------|-------------|
-| Punto de entrada | `main.py` | Inicialización de la aplicación PyQt6 |
-| Controlador | `controller/main_controller.py` | Orquestación MVC, hilos, señales |
-| Modelo | `model/diagnosis_model.py` | Estado de la aplicación y dataclasses |
-| Motor CommonKADS | `commonkads/engine.py` | Reglas de producción con encadenamiento hacia atrás |
-| Servicio LLM | `llm_service/ollama_service.py` | Integración con Ollama (Gemma 3, DeepSeek-R1, Cogito) |
-| Mock LLM | `llm_service/mock_llm.py` | Servicio simulado para pruebas sin Ollama |
-| Lector PDF | `pdf_reader/reader.py` | Extracción de texto de PDFs para contexto del LLM |
-| Ventana principal | `view/main_window.py` | Ventana con sidebar + QStackedWidget |
-| Vista de síntomas | `view/symptoms_view.py` | Selección de síntomas y configuración |
-| Vista de hipótesis | `view/hypothesis_view.py` | Comparación CommonKADS vs LLM |
-| Vista de diagnóstico | `view/diagnosis_view.py` | Resultado del diagnóstico unificado |
-| Vista de justificación | `view/justification_view.py` | Explicación del razonamiento |
+Si Ollama no responde, la aplicación usa respuestas simuladas para poder probarla, y lo indica en pantalla.
 
-## Instalación
+## Probarlo
 
-### Requisitos previos
-
-- **Python 3.10+**
-- **Ollama** (opcional, para diagnóstico con IA real): [ollama.com](https://ollama.com)
-
-### Instalación
+Necesitas Python 3.10 o superior.
 
 ```bash
-# Clonar el repositorio
 git clone https://github.com/Jsoriano99/issbc-diagnostico-conocimiento.git
 cd issbc-diagnostico-conocimiento
-
-# Instalar dependencias
 pip install -r requirements.txt
-
-# (Opcional) Descargar modelo de Ollama para diagnóstico con IA real
-ollama pull gemma3
-
-# Ejecutar la aplicación
 python main.py
 ```
 
-Si Ollama no está disponible, el sistema utiliza automáticamente un servicio Mock para simulación.
+Para usar un LLM de verdad, instala Ollama y descarga un modelo antes de abrir la aplicación:
 
-## Uso
+```bash
+ollama pull gemma3
+```
 
-1. **Seleccionar síntomas** en la vista de Síntomas
-2. **Elegir modelo de conocimiento** (General, Hardware, Software, Redes)
-3. **Pulsar "Diagnosticar"** para ejecutar el diagnóstico híbrido
-4. **Revisar resultados** en las vistas de Diagnóstico e Hipótesis
-5. **Añadir PDFs** o **fuentes web** para proporcionar contexto adicional al LLM
+## Tests
 
-## Motor CommonKADS
+```bash
+pytest
+```
 
-El motor de inferencia incluye:
+Prueban las reglas y la comunicación con Ollama. Para esto último usan un servidor local que imita su API, así que no hace falta instalarlo.
 
-- **5 reglas de producción** con emparejamiento flexible de síntomas por substrings
-- **3 hipótesis de diagnóstico** con niveles de prioridad (crítico, alto, medio)
-- **12 síntomas** organizados en categorías (Hardware, Software, Ciberseguridad)
-- **Encadenamiento hacia atrás** con propagación de confianza
+## Estructura
 
-## Resultados
+| Ruta | Contenido |
+|---|---|
+| `commonkads/` | Motor y base de reglas |
+| `llm_service/` | Cliente de Ollama y servicio simulado |
+| `pdf_reader/` | Extracción de texto de PDF |
+| `model/`, `view/`, `controller/` | Aplicación en PyQt6, con patrón modelo-vista-controlador |
+| `memoria/`, `presentacion/` | Documentos entregados en la asignatura |
 
-El sistema combina ambos enfoques:
+## Limitaciones
 
-| Enfoque | Fortaleza | Debilidad |
-|---------|-----------|-----------|
-| CommonKADS | Explicable, determinista, auditable | Cobertura limitada a reglas definidas |
-| LLM (Ollama) | Flexible, cobertura amplia | No determinista, puede alucinar |
-| **Híbrido** | **Combina lo mejor de ambos** | **Complejidad de integración** |
-
-## Memoria del Proyecto
-
-La memoria completa del proyecto está disponible en el directorio `memoria/`:
-
-- **Fuente LaTeX:** `memoria/main.tex` y `memoria/sections/*.tex`
-- **PDF compilado:** Incluido en la entrega como `SorianoPijuanJorge.pdf`
-
-La memoria incluye: Introducción, Modelo de Conocimiento, Diseño del Sistema, Integración LLM, Resultados, Discusión Comparativa, Conclusiones, Bibliografía, Recursos Web e Hiperenlaces.
-
-## Presentación
-
-Las diapositivas de la presentación están en el directorio `presentacion/`:
-
-- **Fuente Slidev:** `presentacion/slides.md`
-- **PDF exportado:** `presentacion/slides.pdf`
-
-## Tecnologías
-
-- **Python 3.10+** — Lenguaje principal
-- **PyQt6** — Framework de interfaz gráfica
-- **Ollama** — Ejecución local de modelos LLM (Gemma 3, DeepSeek-R1, Cogito)
-- **CommonKADS** — Metodología de ingeniería del conocimiento
-- **PyPDF2** — Extracción de texto de PDFs
-- **requests** — Comunicación con la API REST de Ollama
-- **QThread** — Operaciones no bloqueantes en la UI
-
-## Licencia
-
-Este proyecto es parte del Trabajo Fin de Curso para la asignatura de ISSBC en la Universidad de Córdoba.
+- Es un prototipo académico. No sustituye a un técnico.
+- Las reglas y sus confianzas están puestas a mano, no se han obtenido de datos.
+- No se ha medido qué enfoque acierta más.
+- La memoria y la presentación describen la versión entregada. Después se corrigió el motor, que podía dar conclusiones sin relación con la regla cumplida, y se ampliaron las reglas de 5 a 10.
